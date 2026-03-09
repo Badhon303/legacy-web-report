@@ -1,79 +1,100 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body { font-family: Arial, sans-serif; text-align: center; }
-        .container { width: 80%; margin: auto; }
-        .stats { display: flex; justify-content: space-around; margin: 20px 0; }
-        .card { padding: 20px; background: #4CAF50; color: white; border-radius: 8px; }
-        canvas { margin-top: 20px; }
+      body {
+        font-family: Arial, sans-serif;
+        text-align: center;
+      }
+      .container {
+        width: 80%;
+        margin: auto;
+      }
+      .stats {
+        display: flex;
+        justify-content: space-around;
+        margin: 20px 0;
+      }
+      .card {
+        padding: 20px;
+        background: #4caf50;
+        color: white;
+        border-radius: 8px;
+      }
+      canvas {
+        margin-top: 20px;
+      }
     </style>
-</head>
-<body>
+  </head>
+  <body>
     <h1>Dashboard</h1>
-    
+
     <div class="container">
-        <div class="stats">
-            <div class="card">
-                <h2>Total Deliveries</h2>
-                <p id="totalDeliveries">Loading...</p>
-            </div>
-            <div class="card">
-                <h2>Total Quantity (kg)</h2>
-                <p id="totalQuantity">Loading...</p>
-            </div>
+      <div class="stats">
+        <div class="card">
+          <h2>Total Deliveries</h2>
+          <p id="totalDeliveries">Loading...</p>
         </div>
-        
-        <canvas id="deliveryChart" width="400" height="200"></canvas>
+        <div class="card">
+          <h2>Total Quantity (kg)</h2>
+          <p id="totalQuantity">Loading...</p>
+        </div>
+      </div>
+
+      <canvas id="deliveryChart" width="400" height="200"></canvas>
     </div>
-    
+
     <script>
-        const API_URL = `http://${window.location.hostname}:3000`;
-        
-        async function fetchDashboardData() {
-            try {
-                const response = await fetch(`${API_URL}/api/dashboard`);
-                const data = await response.json();
-                
-                document.getElementById('totalDeliveries').innerText = data.totalDeliveries;
-                document.getElementById('totalQuantity').innerText = data.totalQuantity.toFixed(2) + ' kg';
-                
-                updateChart(data.monthlyData);
-            } catch (error) {
-                console.error('Error fetching dashboard data:', error);
-            }
-        }
+      const API_URL = `https://${window.location.hostname}`
 
-        function updateChart(monthlyData) {
-            const ctx = document.getElementById('deliveryChart').getContext('2d');
-            const labels = monthlyData.map(row => row.month);
-            const quantities = monthlyData.map(row => row.total_quantity);
-            
-            new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Monthly Total Quantity (kg)',
-                        data: quantities,
-                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                        borderColor: 'rgba(75, 192, 192, 1)',
-                        borderWidth: 2,
-                        fill: true
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false
-                }
-            });
-        }
+      async function fetchDashboardData() {
+        try {
+          const response = await fetch(`${API_URL}/api/dashboard`)
+          const data = await response.json()
 
-        fetchDashboardData();
+          document.getElementById("totalDeliveries").innerText =
+            data.totalDeliveries
+          document.getElementById("totalQuantity").innerText =
+            data.totalQuantity.toFixed(2) + " kg"
+
+          updateChart(data.monthlyData)
+        } catch (error) {
+          console.error("Error fetching dashboard data:", error)
+        }
+      }
+
+      function updateChart(monthlyData) {
+        const ctx = document.getElementById("deliveryChart").getContext("2d")
+        const labels = monthlyData.map((row) => row.month)
+        const quantities = monthlyData.map((row) => row.total_quantity)
+
+        new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: "Monthly Total Quantity (kg)",
+                data: quantities,
+                backgroundColor: "rgba(75, 192, 192, 0.2)",
+                borderColor: "rgba(75, 192, 192, 1)",
+                borderWidth: 2,
+                fill: true,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+          },
+        })
+      }
+
+      fetchDashboardData()
     </script>
-</body>
+  </body>
 </html>

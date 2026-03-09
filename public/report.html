@@ -1,4 +1,4 @@
-<script>const API_URL = `http://${window.location.hostname}:3000`;</script>
+<script>const API_URL = `https://${window.location.hostname}`;</script>
 <script>
     fetch(`${API_URL}/checkSession`, { credentials: 'include' })
         .then(response => response.json())
@@ -61,7 +61,7 @@
         }
 
         .kpi-card {
-            background-color: #00000;
+            background-color: #000000;
             border-radius: 12px;
             box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
             padding: 25px;
