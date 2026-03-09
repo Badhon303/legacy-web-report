@@ -1,0 +1,28 @@
+               List of relations
+ Schema |         Name          | Type  | Owner 
+--------+-----------------------+-------+-------
+ public | batches               | table | javed
+ public | batchsuppliers        | table | javed
+ public | batchsuppliers_backup | table | javed
+ public | bhangaridata          | table | javed
+ public | complaints            | table | javed
+ public | delivery              | table | javed
+ public | factoryissue          | table | javed
+ public | factorysuppliers      | table | javed
+ public | inventory             | table | javed
+ public | items                 | table | javed
+ public | paymentrecords        | table | javed
+ public | pickerdata            | table | javed
+ public | production            | table | javed
+ public | rateconfig            | table | javed
+ public | receive               | table | javed
+ public | receivequantity       | table | javed
+ public | scanneddata           | table | javed
+ public | suppliers             | table | javed
+ public | testresults           | table | javed
+ public | user_login_logs       | table | javed
+ public | users                 | table | javed
+ public | volunteers            | table | javed
+ public | workerdata            | table | javed
+(23 rows)
+

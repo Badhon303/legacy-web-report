@@ -1,0 +1,3040 @@
+<script>const API_URL = `http://${window.location.hostname}:3000`;</script>
+<script>
+    fetch(`${API_URL}/checkSession`, { credentials: 'include' })
+        .then(response => response.json())
+        .then(data => {
+            if (!data.loggedIn) {
+                window.location.href = '/'; // Redirect to login page if not logged in
+            }
+        });
+</script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delivery Reports</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+    <style>
+       body { font-family: Arial, sans-serif; display: flex; background: black; color: white; }
+        .sidebar { width: 300px; background: #333; color: white; height: 100vh; padding: 20px; }
+        .sidebar h2 { cursor: pointer; background:#191970; padding: 10px; text-align: center; border-radius: 5px; }
+		.sidebar h2:hover {
+    background-color: #2563EB;}
+        .sidebar ul { list-style-type: none; padding: 0; margin: 0; display: none; }
+        .sidebar ul li { padding: 10px; cursor: pointer; }
+        .sidebar ul li:hover { background: #575757; }
+        .main-content { flex-grow: 1; padding: 20px; }
+        .filter-section { margin: 20px; }
+        select, input, button { margin: 5px; padding: 8px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 10px; border: 1px solid #ddd; text-align: center; color: white; }
+        th { background-color: #4CAF50; color: white; }
+        .chart-container { width: 100%; max-width: 600px; margin: 20px auto; height: 400px; }
+        canvas { max-height: 400px; max-width: 100%; }
+        /* Logout button */
+        .logout-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: red;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 16px;
+            border-radius: 5px;
+        }
+        .logout-btn:hover {
+            background-color: darkred;
+        }
+
+        /* KPI Cards */
+        .kpi-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 20px;
+            justify-content: space-between;
+        }
+
+        .kpi-card {
+            background-color: #00000;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+            flex: 1 1 calc(33.333% - 40px);
+            text-align: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            color: white;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .kpi-card h3 {
+            margin: 0 0 10px;
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .kpi-card span {
+            font-size: 28px;
+            font-weight: 700;
+            display: block;
+            margin-top: 10px;
+        }
+
+       /* Colorful Backgrounds for KPI Cards */
+		/* Colorful Backgrounds for KPI Cards */
+		.kpi-card:nth-child(1)  { background-color: #28a745; }  /* Green */
+		.kpi-card:nth-child(2)  { background-color: #ff7f0e; }  /* Orange */
+		.kpi-card:nth-child(3)  { background-color: #007BFF; }  /* Blue */
+		.kpi-card:nth-child(4)  { background-color: #dc3545; }  /* Red */
+		.kpi-card:nth-child(5)  { background-color: #ffc107; }  /* Yellow */
+		.kpi-card:nth-child(6)  { background-color: #17a2b8; }  /* Teal */
+		.kpi-card:nth-child(7)  { background-color: #6f42c1; }  /* Purple */
+		.kpi-card:nth-child(8)  { background-color: #20c997; }  /* Light Green */
+		.kpi-card:nth-child(9)  { background-color: #ff69b4; }  /* Hot Pink */
+		.kpi-card:nth-child(10) { background-color: #343a40; }  /* Dark Gray */
+		.kpi-card:nth-child(11) { background-color: #8e44ad; }  /* Deep Purple */
+		.kpi-card:nth-child(12) { background-color: #e67e22; }  /* Carrot Orange */
+		.kpi-card:nth-child(13) { background-color: #1abc9c; }  /* Aqua */
+		.kpi-card:nth-child(14) { background-color: #c0392b; }  /* Dark Red */
+
+
+        /* Chart Container */
+        .chart-container {
+            background-color: #000000;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+            margin-top: 20px;
+            text-align: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            color: white;
+        }
+
+        .chart-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .chart-container h3 {
+            font-size: 22px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 15px;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .kpi-card {
+                flex: 1 1 calc(50% - 20px);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .kpi-card {
+                flex: 1 1 100%;
+            }
+        }
+		/* Theme Toggle Button */
+.theme-toggle-btn {
+    position: absolute;
+    top: 20px;
+    right: 120px; /* Adjust based on logout button position */
+    background-color: #191970;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    cursor: pointer;
+    font-size: 16px;
+    border-radius: 5px;
+}
+
+.theme-toggle-btn:hover {
+    background-color: #45a049;
+}
+
+/* Dark Theme */
+body.dark-mode {
+    background: black;
+    color: white;
+}
+
+.dark-mode .sidebar {
+    background: #333;
+    color: white;
+}
+
+.dark-mode .sidebar h2 {
+    background: #444;
+}
+
+.dark-mode .sidebar ul li:hover {
+    background: #575757;
+}
+
+.dark-mode th, .dark-mode td {
+    color: white;
+}
+
+.dark-mode .kpi-card {
+    .kpi-card:nth-child(1) { background-color: #28a745; } /* Green */
+		.kpi-card:nth-child(2) { background-color: #ff7f0e; } /* Orange */
+		.kpi-card:nth-child(3) { background-color: #007BFF; } /* Blue */
+		.kpi-card:nth-child(4) { background-color: #dc3545; } /* Red */
+		.kpi-card:nth-child(5) { background-color: #ffc107; } /* Yellow */
+		.kpi-card:nth-child(6) { background-color: #17a2b8; } /* Teal */
+		.kpi-card:nth-child(7) { background-color: #6f42c1; } /* Purple */
+		.kpi-card:nth-child(8) { background-color: #20c997; }
+		.kpi-card:nth-child(9) { background-color: #042e60; }
+		.kpi-card:nth-child(10) { background-color: #00ab41; }
+		.kpi-card:nth-child(11) { background-color: #00ab41; }
+		.kpi-card:nth-child(12) { background-color: #00ab41; }
+		.kpi-card:nth-child(13) { background-color: #00ab41; }
+		.kpi-card:nth-child(14) { background-color: #00ab41; }
+    color: white;
+}
+
+.dark-mode .chart-container {
+    background-color: #000000;
+    color: white;
+}
+
+.dark-mode .chart-container h3 {
+    color: white;
+}
+
+/* Light Theme */
+body.light-mode {
+    background: white;
+    color: black;
+}
+
+.light-mode .sidebar {
+    background: #f4f4f4;
+    color: black;
+}
+
+.light-mode .sidebar h2 {
+    background: #e0e0e0;
+}
+
+.light-mode .sidebar ul li:hover {
+    background: #d0d0d0;
+}
+
+.light-mode th, .light-mode td {
+    color: black;
+}
+
+.light-mode .kpi-card {
+    .kpi-card:nth-child(1) { background-color: #28a745; } /* Green */
+		.kpi-card:nth-child(2) { background-color: #ff7f0e; } /* Orange */
+		.kpi-card:nth-child(3) { background-color: #007BFF; } /* Blue */
+		.kpi-card:nth-child(4) { background-color: #dc3545; } /* Red */
+		.kpi-card:nth-child(5) { background-color: #ffc107; } /* Yellow */
+		.kpi-card:nth-child(6) { background-color: #17a2b8; } /* Teal */
+		.kpi-card:nth-child(7) { background-color: #6f42c1; } /* Purple */
+		.kpi-card:nth-child(8) { background-color: #20c997; }
+		.kpi-card:nth-child(9) { background-color: #042e60; }
+		.kpi-card:nth-child(10) { background-color: #00ab41; }
+		.kpi-card:nth-child(11) { background-color: #00ab41; }
+		.kpi-card:nth-child(12) { background-color: #00ab41; }
+		.kpi-card:nth-child(13) { background-color: #00ab41; }
+		.kpi-card:nth-child(14) { background-color: #00ab41; }
+    color: black;
+}
+
+.light-mode .chart-container {
+    background-color: #ffffff;
+    color: black;
+}
+
+.light-mode .chart-container h3 {
+    color: black;
+}
+
+.report-title {
+    text-align: center; /* Center the text */
+    font-size: 30px; /* Make the text bigger */
+    font-weight: bold; /* Make the text bold */
+    color: red; /* Set a colorful text (change this color as needed) */
+    margin: 20px 0; /* Add some spacing */
+    text-transform: uppercase; /* Make the text uppercase */
+}
+
+.chart-container canvas {
+    margin-bottom: 100px; /* Adds space between the two charts */
+}
+
+.ai-box {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 300px;
+    background-color: #f9f9f9;
+    border: 1px solid #ccc;
+    padding: 10px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    z-index: 1000;
+}
+
+.ai-box h2 {
+    margin-top: 0;
+}
+
+.ai-box input[type="text"] {
+    width: calc(100% - 22px);
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
+.ai-box button {
+    width: 100%;
+    padding: 10px;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+.ai-box button:hover {
+    background-color: #0056b3;
+}
+
+.ai-box #ai-output {
+    margin-top: 10px;
+    padding: 10px;
+    background-color: #fff;
+    border: 1px solid #ddd;
+    height: 100px;
+    overflow-y: auto;
+}
+
+
+    </style>
+	
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.4/xlsx.full.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+
+	<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+	
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+</head>
+<body>
+
+			<div class="sidebar">
+				<h2 onclick="showDashboard()">Dashboard</h2>
+				<h2 onclick="showMonthlyReport()">Monthly Report</h2>
+				<h2 onclick="toggleReportSummary()">Reports Summary ▼</h2>
+				<ul id="reportsummaryMenu" style="display:none;">
+					<li onclick="showReport('rbu-wise-delivery')">RBU-wise Total Delivery</li>
+					<li onclick="showReport('rbu-wise-receive')">RBU-wise Total Receiving</li>
+					<li onclick="showReport('rbu-wise-receive-delivery')">RBU-wise Total Receiving & Delivery</li>
+					<li onclick="showReport('rbu-qty-value')">RBU-wise Qty and Value</li>
+					<li onclick="showReport('factory-wise-receive')">BPCL Factory Receiving</li>
+					<li onclick="showReport('supplier-wise-receive')">Supplier wise Receiving</li>
+				</ul>
+				<h2 onclick="toggleReportDetails()">Reports Details ▼</h2>
+				<ul id="reportdetailsMenu" style="display:none;">
+					<li onclick="showReportDetails('delivery-details')">Hub Delivery Report</li>
+					<li onclick="showReportDetails('hub-receive-details')">Hub Receiving Report</li>
+					<li onclick="showReportDetails('factory-receive-details')"> Factory Receiving Report</li>
+					<li onclick="showReportDetails('bhangari-details')"> Bhangari Details Report</li>
+					<li onclick="showReportDetails('worker-details')"> Workers Details Report</li>
+					<li onclick="showReportDetails('picker-details')"> Pickers Details Report</li>
+					
+				</ul>
+				 <h2 onclick="showSupplierDetails()">Supplier List</h2>
+				 <h2 onclick="showWorkerPayment()">Picker Payment History</h2>
+				 <h2 onclick="showSupplierTrack()">Supplier Tracking RBU</h2>
+				 <h2 onclick="showSupplierTrackP()">Supplier Tracking production</h2>
+				 <h2 onclick="showTestResults()">Test Protocol</h2>
+				
+				 
+		</div>
+		
+		
+		
+		
+
+    <div class="main-content">
+        <button class="logout-btn" onclick="logout()">Logout</button>
+		 <button id="theme-toggle" class="theme-toggle-btn">Toggle Theme</button>
+		 
+		
+
+<div id="dashboardSection">
+    <h1>Dashboard</h1>
+    <div class="filter-section">
+        <label>Start Date: <input type="date" id="dashboardStartDate"></label>
+        <label>End Date: <input type="date" id="dashboardEndDate"></label>
+        <button class="fetch-btn" onclick="fetchDashboardData()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Generate Report</button>
+    </div>
+
+    <!-- KPI Scorecards -->
+    <div class="kpi-container">
+        <!-- First Row -->
+        <div class="kpi-card">
+            <h3>Total Received</h3>
+            <span id="totalReceived">0</span> kg
+        </div>
+        <div class="kpi-card">
+            <h3>Total Delivery</h3>
+            <span id="totalDelivery">0</span> kg
+        </div>
+		
+		 <!-- Second Row -->
+        <div class="kpi-card">
+            <h3>Total Suppliers</h3>
+            <span id="totalSuppliers">0</span>
+        </div>
+		
+		<div class="kpi-card">
+            <h3>CO₂ Emissions</h3>
+            <span id="co2Emissions">0</span> kg
+        </div>
+		
+    <!-- Second Row -->
+		<div class="kpi-card">
+            <h3>Total Bhangari</h3>
+            <span id="totalBhangari">0</span>
+        </div>
+		
+		 <div class="kpi-card">
+            <h3>Landfill Volume</h3>
+            <span id="landfillVolume">0</span> m³
+        </div>
+		
+		<div class="kpi-card">
+            <h3>Total Waste Picker</h3>
+            <span id="totalPicker">0</span>
+        </div>
+		
+		  <div class="kpi-card">
+            <h3>Energy Usage</h3>
+            <span id="energyUsage">0</span> kWh
+        </div>
+		
+		<div class="kpi-card">
+            <h3>Total Others</h3>
+            <span id="totalOthers">0</span>
+        </div>
+		
+		  <div class="kpi-card">
+            <h3>Fossil Fuel Usage</h3>
+            <span id="fossilFuelUsage">0</span> barrels
+        </div>
+		
+		<div class="kpi-card">
+            <h3>Total Iwp</h3>
+            <span id="totalIwp">0</span>
+        </div>
+
+       
+       
+      
+
+        <!-- Third Row -->
+      
+        <div class="kpi-card">
+            <h3>Water Usage</h3>
+            <span id="waterUsage">0</span> ltrs
+        </div>
+		
+		<!-- Fourth Row -->
+		
+		  <div class="kpi-card">
+            <h3>Marine Usage</h3>
+            <span id="marineUsage">0</span> ltrs
+        </div>
+		 <div class="kpi-card">
+            <h3>Total Bottles Collected</h3>
+            <span id="totalbottlecollected">0</span> pcs
+        </div>
+		
+		
+		
+        <!-- Add an empty card if you want to maintain 3 columns in the last row -->
+        <div class="kpi-card" style="visibility: hidden;">
+            <!-- Empty card to maintain layout -->
+        </div>
+    </div>
+
+				<!-- Charts -->
+				<div class="chart-container">
+					<canvas id="monthlyChart"></canvas>
+				</div>
+			</div>
+		
+
+
+       <div id="reportSection" style="display:none;">
+        <h1> Reports</h1>
+			<div class="filter-section">
+				<label>Start Date: <input type="date" id="reportStartDate"></label>
+				<label>End Date: <input type="date" id="reportEndDate"></label>
+				<button onclick="fetchReportSummary()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Generate Report</button>
+					
+			</div>
+			
+			<div id="SumamrytableTitle" class="report-title"></div>
+
+			<table>
+				<thead>
+					<tr id="report-header-summary"></tr>
+				</thead>
+				<tbody id="report-table-summary"></tbody>
+			</table>
+
+			<div class="chart-container">
+				<canvas id="reportChart"></canvas>
+			</div>
+	    </div>
+		
+		<div id="reportdetailsSection" style="display:none;">
+			<h1> Reports Details</h1>
+			<div class="filter-section">
+				<label>Start Date: <input type="date" id="reportdetailsStartDate"></label>
+				<label>End Date: <input type="date" id="reportdetailsEndDate"></label>
+				<button onclick="fetchReportDetails()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Generate Report</button>
+				<button id="downloadExcel" style="background-color: green; color: white; padding: 10px; border: none; cursor: pointer;">Download Excel</button>
+                <button id="downloadCsv" style="background-color: blue; color: white; padding: 10px; border: none; cursor: pointer;">Download CSV</button>
+
+			</div>
+			
+		  <div id="DetailstableTitle" class="report-title"></div>
+
+			  
+			<table>
+				<thead>
+					<tr id="report-header"></tr>
+				</thead>
+				<tbody id="report-table"></tbody>
+			</table>
+		</div>
+		
+		
+		<div id="supplierDetailsSection" style="display:none;">
+			<h1>Supplier List</h1>
+			<div class="filter-section">
+				<!-- RBU Dropdown -->
+				<label for="rbuFilter">Select RBU:</label>
+				<select id="rbuFilter">
+					<option value="">All</option>
+					<option value="BPCL">BPCL</option>
+					<option value="Feni">Feni</option>
+					<option value="Coxbazar">Coxbazar</option>
+					<option value="Rupganj">Rupganj</option>
+					<option value="Siddhirganj">Siddhirganj</option>
+					<option value="Chattogram">Chattogram</option>
+					<option value="Bogra">Bogra</option>
+					<option value="Cumilla">Cumilla</option>
+				</select>
+				<button onclick="fetchSupplierDetails()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Fetch Supplier Details</button>
+			</div>
+
+			<button id="downloadSupplierExcel" style="background-color: green; color: white; padding: 10px; border: none; cursor: pointer;">Download Excel</button>
+			<button id="downloadSupplierCsv" style="background-color: blue; color: white; padding: 10px; border: none; cursor: pointer;">Download CSV</button>
+
+			<div id="supplierTableTitle" class="report-title"></div>
+
+			<table>
+				<thead>
+					<tr id="supplier-header">
+						<th>Supplier ID</th>
+						<th>RBU</th>
+						<th class="date-column">Date</th>
+						<th>Name</th>
+						<th>Address</th>
+						<th>Phone</th>
+						<th>Male</th>
+						<th>Female</th>
+						<th>Others</th>
+						<th>Category</th>
+					</tr>
+				</thead>
+				<tbody id="supplier-table"></tbody>
+			</table>
+		</div>
+		
+		<div id="workerpaymentSection" style="display:none;">
+			<h1>Worker Payment Details</h1>
+			<div class="filter-section">
+				<label>Start Date: <input type="date" id="workerpaymentStartDate"></label>
+				<label>End Date: <input type="date" id="workerpaymentEndDate"></label>
+				<button onclick="fetchWorkerPayment()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Generate Report</button>
+				<button onclick="downloadReport('excel')" style="background-color: green; color: white; padding: 10px; border: none; cursor: pointer;">Download Excel</button>
+                <button onclick="downloadReport('csv')" style="background-color: blue; color: white; padding: 10px; border: none; cursor: pointer;">Download CSV</button>
+          </div>
+
+			<div id="PaymenttableTitle" class="report-title"></div>
+
+			<table>
+				<thead>
+					<tr id="payment-header">
+						<th>Picker Phone</th>
+						<th>Picker Name</th>
+						<th>Total Collected (kg)</th>
+						<th>Total Amount</th>
+						<th>Total Paid</th>
+						<th>Remaining Amount</th>
+					</tr>
+				</thead>
+				<tbody id="payment-table"></tbody>
+			</table>
+		</div>
+		
+		
+		
+		<div id="supplierProportionalReportSection" style="display:none;">
+			<h1>Supplier-Wise FIFO Delivery Report</h1>
+			<div class="filter-section">
+				<label>Start Date: <input type="date" id="supplierProportionalStartDate"></label>
+				<label>End Date: <input type="date" id="supplierProportionalEndDate"></label>
+				<button onclick="generateSupplierProportionalReport()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Generate Report</button>
+			     <button onclick="downloadExcel()" style="background-color: green; color: white; padding: 10px; border: none; cursor: pointer;">Download Excel</button>
+                <button onclick="downloadCSV()" style="background-color: blue; color: white; padding: 10px; border: none; cursor: pointer;">Download CSV</button>
+			</div>
+
+			<div id="supplierProportionalTableTitle" class="report-title"></div>
+
+			<table>
+				<thead>
+					<tr id="supplier-proportional-header">
+						<th>Delivery Date</th>
+						<th>Delivery Quantity</th>
+						<!-- Supplier columns will be dynamically added here -->
+					</tr>
+				</thead>
+				<tbody id="supplier-proportional-table"></tbody>
+			</table>
+		</div>
+		
+				<!-- HTML Structure -->
+		<div id="supplierProductionTrackingSection" style="display:none;">
+		<h1>Production Supplier Breakdown (FIFO)</h1>
+		<div class="filter-section">
+			<label>Start Date: <input type="date" id="productionStartDate"></label>
+			<label>End Date: <input type="date" id="productionEndDate"></label>
+			<button onclick="generateProductionReport()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Generate Report</button>
+			<button onclick="downloadExcel()" style="background-color: green; color: white; padding: 10px; border: none; cursor: pointer;">Download Excel</button>
+            <button onclick="downloadCSV()" style="background-color: blue; color: white; padding: 10px; border: none; cursor: pointer;">Download CSV</button>
+		</div>
+
+		<table style="width:100%; border-collapse: collapse; margin-top:20px;">
+			<thead>
+				<tr style="background-color: #f2f2f2;">
+					<th style="padding:8px; border:1px solid #ddd;">Production Date</th>
+					<th style="padding:8px; border:1px solid #ddd;">Total Qty (kg)</th>
+					<th style="padding:8px; border:1px solid #ddd;">Supplier Breakdown</th>
+				</tr>
+			</thead>
+			<tbody id="production-results">
+				<!-- Results will be inserted here -->
+			</tbody>
+		</table>
+		</div>
+		
+		
+		<div id="monthlyReportSection" style="display:none;">
+				<h1>Monthly Report</h1>
+				<div class="filter-section">
+					<label>Start Date: <input type="date" id="monthlyReportStartDate"></label>
+					<label>End Date: <input type="date" id="monthlyReportEndDate"></label>
+					<button onclick="fetchMonthlyReport()" style="background-color: red; color: white; padding: 10px; border: none; cursor: pointer;">Generate Report</button>
+				</div>
+
+				<div id="monthlyReportTableTitle" class="report-title"></div>
+
+				<table>
+					<thead>
+						<tr id="monthly-report-header">
+							<th>Month</th>
+							<th>Total Received (kg)</th>
+							<th>Total Delivered (kg)</th>
+							<th>Total Suppliers</th>
+							<th>CO₂ Emissions (kg)</th>
+							<th>Landfill Volume (m³)</th>
+							<th>Energy Usage (kWh)</th>
+							<th>Fossil Fuel Usage (barrels)</th>
+							<th>Water Usage (ltrs)</th>
+							<th>Marine Usage (ltrs)</th>
+							<th>Total Bottles Collected (pcs)</th>
+						</tr>
+					</thead>
+					<tbody id="monthly-report-table"></tbody>
+				</table>
+					<div class="chart-container" style="
+						display: flex;
+						gap: 60px; /* Increased space between the charts */
+						justify-content: flex-start;
+						align-items: flex-start;
+						margin: 20px 20px; /* 20px space on top, bottom, left, and right */
+						padding: 0;
+					">
+						<canvas id="monthlyReceivedChart" width="400" height="400"></canvas>
+						<canvas id="monthlyDeliveredChart" width="400" height="400"></canvas>
+					</div>
+
+		
+						
+    </div>
+	
+	
+	<div id="testResultsSection" style="display:none;">
+    <h1>Test Protocol</h1>
+    <div class="filter-section">
+        <label>Start Date: <input type="date" id="testResultsStartDate"></label>
+        <label>End Date: <input type="date" id="testResultsEndDate"></label>
+        <label>RBU: 
+            <select id="testResultsRBUFilter">
+                <option value="">All RBUs</option>
+                <!-- Options will be populated from your RBU list -->
+            </select>
+        </label>
+        <button onclick="fetchTestResults()" class="filter-button">Generate Report</button>
+        <button onclick="downloadTestResults('excel')" class="excel-button">Download Excel</button>
+        <button onclick="downloadTestResults('csv')" class="csv-button">Download CSV</button>
+    </div>
+
+    <div id="testResultsTitle" class="report-title"></div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th rowspan="2">RBU</th>
+                    <th rowspan="2">Date</th>
+                    <th colspan="5" class="parameter-group">WTP Parameters</th>
+                    <th colspan="1" class="parameter-group">Air Emission</th>
+                    <th colspan="1" class="parameter-group">Sound Level</th>
+                    <th colspan="1" class="parameter-group">Moisture Test</th>
+                </tr>
+                <tr>
+                    <!-- WTP Parameters -->
+                    <th>pH</th>
+                    <th>DO (mg/L)</th>
+                    <th>TDS (mg/L)</th>
+                    <th>BOD (mg/L)</th>
+                    <th>COD (mg/L)</th>
+                    
+                    <!-- Air Emission -->
+                    <th>CO2 (mg/Nm³)</th>
+                    
+                    <!-- Sound Level -->
+                    <th>dB (A)</th>
+                    
+                    <!-- Moisture Test -->
+                    <th>Moisture (%)</th>
+                </tr>
+            </thead>
+            <tbody id="test-results-table"></tbody>
+        </table>
+    </div>
+</div>
+	
+	
+	
+	 <script>
+        function showDashboard() {
+           document.getElementById("dashboardSection").style.display = "block";   
+        document.getElementById("reportSection").style.display = "none";
+		  document.getElementById("reportdetailsSection").style.display = "none";
+        document.getElementById("reportsummaryMenu").style.display = "none";
+		document.getElementById("reportdetailsMenu").style.display = "none";
+		document.getElementById("supplierDetailsSection").style.display = "none";
+		document.getElementById("workerpaymentSection").style.display = "none";
+		document.getElementById("supplierProportionalReportSection").style.display = "none";
+		document.getElementById("supplierProductionTrackingSection").style.display = "none";
+		
+		document.getElementById("monthlyReportSection").style.display = "none";
+		document.getElementById("testResultsSection").style.display = "none";
+		 
+        }
+		function showMonthlyReport() {
+			document.getElementById('dashboardSection').style.display = 'none';
+			document.getElementById('reportSection').style.display = 'none';
+			document.getElementById('reportdetailsSection').style.display = 'none';
+			document.getElementById('supplierDetailsSection').style.display = 'none';
+			document.getElementById('workerpaymentSection').style.display = 'none';
+			document.getElementById('supplierProportionalReportSection').style.display = 'none';
+			document.getElementById("supplierProductionTrackingSection").style.display = "none";
+			document.getElementById("testResultsSection").style.display = "none";
+			document.getElementById('monthlyReportSection').style.display = 'block';
+		}
+				
+
+			function showSupplierDetails() {
+				// Hide other sections
+				document.getElementById('dashboardSection').style.display = 'none';
+				document.getElementById('reportSection').style.display = 'none';
+				document.getElementById('reportdetailsSection').style.display = 'none';
+				document.getElementById('workerpaymentSection').style.display = 'none';
+				document.getElementById("supplierProportionalReportSection").style.display = "none";
+				document.getElementById("supplierProductionTrackingSection").style.display = "none";
+				document.getElementById("testResultsSection").style.display = "none";
+				document.getElementById("monthlyReportSection").style.display = "none";
+
+				// Show supplier details section
+				document.getElementById('supplierDetailsSection').style.display = 'block';
+
+				// Fetch supplier details
+				fetchSupplierDetails();
+			}
+        
+			function showWorkerPayment() {
+				// Hide other sections
+				document.getElementById('dashboardSection').style.display = 'none';
+				document.getElementById('reportSection').style.display = 'none';
+				document.getElementById('reportdetailsSection').style.display = 'none';
+				document.getElementById('supplierDetailsSection').style.display = 'none';
+				document.getElementById("supplierProportionalReportSection").style.display = "none";
+				document.getElementById("supplierProductionTrackingSection").style.display = "none";
+				document.getElementById("testResultsSection").style.display = "none";
+				document.getElementById("monthlyReportSection").style.display = "none";
+
+				// Show supplier details section
+				document.getElementById('workerpaymentSection').style.display = 'block';
+
+				// Fetch supplier details
+				fetchWorkerPayment();
+			}
+		
+				function showSupplierTrack() {
+				// Hide all sections
+				document.getElementById('dashboardSection').style.display = 'none';
+				document.getElementById('reportSection').style.display = 'none';
+				document.getElementById('reportdetailsSection').style.display = 'none';
+				document.getElementById('supplierDetailsSection').style.display = 'none';
+				document.getElementById('workerpaymentSection').style.display = 'none';
+				document.getElementById("testResultsSection").style.display = "none";
+				document.getElementById("monthlyReportSection").style.display = "none";
+				document.getElementById("supplierProductionTrackingSection").style.display = "none";
+				document.getElementById('supplierProportionalReportSection').style.display = 'block'; // Show this section
+			}
+			
+				function showSupplierTrackP() {
+				// Hide all sections
+				document.getElementById('dashboardSection').style.display = 'none';
+				document.getElementById('reportSection').style.display = 'none';
+				document.getElementById('reportdetailsSection').style.display = 'none';
+				document.getElementById('supplierDetailsSection').style.display = 'none';
+				document.getElementById('workerpaymentSection').style.display = 'none';
+				document.getElementById("monthlyReportSection").style.display = "none";
+				document.getElementById("testResultsSection").style.display = "none";
+				document.getElementById('supplierProportionalReportSection').style.display = 'none';
+				document.getElementById("supplierProductionTrackingSection").style.display = "block";				// Show this section
+			}
+			
+			function showTestResults() {
+				// Hide all sections
+				document.getElementById('dashboardSection').style.display = 'none';
+				document.getElementById('reportSection').style.display = 'none';
+				document.getElementById('reportdetailsSection').style.display = 'none';
+				document.getElementById('supplierDetailsSection').style.display = 'none';
+				document.getElementById('workerpaymentSection').style.display = 'none';
+				document.getElementById("monthlyReportSection").style.display = "none";
+				document.getElementById('supplierProportionalReportSection').style.display = 'none';
+				document.getElementById("supplierProductionTrackingSection").style.display = "none";
+				document.getElementById("testResultsSection").style.display = "block";
+			}
+				
+					
+		
+		
+		
+       function toggleReportSummary() {
+			var summaryMenu = document.getElementById("reportsummaryMenu");
+			var detailsMenu = document.getElementById("reportdetailsMenu");
+
+			// Toggle the summary menu
+			if (summaryMenu.style.display === "none" || summaryMenu.style.display === "") {
+				summaryMenu.style.display = "block";
+				detailsMenu.style.display = "none"; // Close the details menu
+			} else {
+				summaryMenu.style.display = "none";
+			}
+
+			// Show the report section when a report is selected
+			document.getElementById("dashboardSection").style.display = "none";
+			document.getElementById("reportdetailsSection").style.display = "none";
+			document.getElementById("supplierDetailsSection").style.display = "none";
+			document.getElementById("workerpaymentSection").style.display = "none";
+			document.getElementById("supplierProportionalReportSection").style.display = "none";
+			document.getElementById("monthlyReportSection").style.display = "none";
+			document.getElementById("reportSection").style.display = "block";
+		}
+
+		function toggleReportDetails() {
+			var summaryMenu = document.getElementById("reportsummaryMenu");
+			var detailsMenu = document.getElementById("reportdetailsMenu");
+
+			// Toggle the details menu
+			if (detailsMenu.style.display === "none" || detailsMenu.style.display === "") {
+				detailsMenu.style.display = "block";
+				summaryMenu.style.display = "none"; // Close the summary menu
+			} else {
+				detailsMenu.style.display = "none";
+			}
+
+			// Show the report details section when a report is selected
+			document.getElementById("dashboardSection").style.display = "none";
+			document.getElementById("reportSection").style.display = "none";
+			document.getElementById("supplierDetailsSection").style.display = "none";
+			document.getElementById("workerpaymentSection").style.display = "none";
+			document.getElementById("supplierProportionalReportSection").style.display = "none";
+			document.getElementById("monthlyReportSection").style.display = "none";
+			document.getElementById("reportdetailsSection").style.display = "block";
+		}
+		
+
+        
+   
+        function logout() {
+            fetch(`${API_URL}/logout`, { credentials: 'include' }).then(() => { window.location.href = '/'; });
+        }
+		
+    </script>
+	
+	
+	 <script>
+	
+				// Show test results section
+			function showTestResults() {
+				// Hide all other sections
+				document.querySelectorAll('[id$="Section"]').forEach(section => {
+					section.style.display = 'none';
+				});
+				
+				// Show test results section
+				document.getElementById('testResultsSection').style.display = 'block';
+				
+			    // Clear date inputs (no auto-selection)
+				document.getElementById('testResultsStartDate').value = '';
+				document.getElementById('testResultsEndDate').value = '';
+							
+				// Populate RBU filter dropdown
+				populateRBUDropdown();
+				
+				// Fetch initial data
+				fetchTestResults();
+			}
+
+			// Populate RBU dropdown from your array
+			function populateRBUDropdown() {
+				const rbuDropdown = document.getElementById('testResultsRBUFilter');
+				// Clear existing options except the first one
+				while (rbuDropdown.options.length > 1) {
+					rbuDropdown.remove(1);
+				}
+				
+				// Add your RBUs (replace with your actual RBU list)
+				const rbus = ["RBU1", "RBU2", "RBU3"]; // Example - replace with your actual RBUs
+				rbus.forEach(rbu => {
+					const option = document.createElement('option');
+					option.value = rbu;
+					option.text = rbu;
+					rbuDropdown.add(option);
+				});
+			}
+
+			async function fetchTestResults() {
+				const startDate = document.getElementById('testResultsStartDate').value;
+				const endDate = document.getElementById('testResultsEndDate').value;
+				const rbuFilter = document.getElementById('testResultsRBUFilter').value;
+				
+				if (!startDate || !endDate) {
+					alert('Please select both start and end dates');
+					return;
+				}
+
+				try {
+					let url = `${API_URL}/getTestResults?startDate=${startDate}&endDate=${endDate}`;
+					if (rbuFilter) {
+						url += `&rbu=${encodeURIComponent(rbuFilter)}`;
+					}
+
+					const response = await fetch(url);
+					if (!response.ok) {
+						throw new Error(`Failed to fetch data: ${response.statusText}`);
+					}
+
+					const data = await response.json();
+					updateTestResultsTable(data);
+					
+					// Update report title
+					let title = `Water Quality Test Results (${formatDisplayDate(startDate)} to ${formatDisplayDate(endDate)})`;
+					if (rbuFilter) {
+						title += ` - ${rbuFilter}`;
+					}
+					document.getElementById('testResultsTitle').innerHTML = `<h3>${title}</h3>`;
+				} catch (error) {
+					console.error("Error fetching test results:", error);
+					alert(`There was an error fetching test results: ${error.message}`);
+				}
+			}
+
+			function updateTestResultsTable(data) {
+				const tableBody = document.getElementById('test-results-table');
+				tableBody.innerHTML = "";
+
+				if (data && data.data && Array.isArray(data.data)) {
+					data.data.forEach(row => {
+						tableBody.innerHTML += `
+							<tr>
+								<td>${row.rbu || ""}</td>
+								<td>${formatDate(row.date) || ""}</td>
+								<td>${formatNumber(row.ph)}</td>
+								<td>${formatNumber(row.do)}</td>
+								<td>${formatNumber(row.tds)}</td>
+								<td>${formatNumber(row.bod)}</td>
+								<td>${formatNumber(row.cod)}</td>
+								<td>${formatNumber(row.co2)}</td>
+								<td>${formatNumber(row.db)}</td>
+								<td>${formatNumber(row.pcent)}</td>
+							</tr>
+						`;
+					});
+				} else {
+					tableBody.innerHTML = "<tr><td colspan='10'>No test results found for the selected criteria</td></tr>";
+				}
+			}
+
+			function downloadTestResults(format) {
+				const startDate = document.getElementById('testResultsStartDate').value;
+				const endDate = document.getElementById('testResultsEndDate').value;
+				const rbuFilter = document.getElementById('testResultsRBUFilter').value;
+				
+				if (!startDate || !endDate) {
+					alert('Please select both start and end dates');
+					return;
+				}
+
+				let url = `${API_URL}/downloadTestResults?startDate=${startDate}&endDate=${endDate}&format=${format}`;
+				if (rbuFilter) {
+					url += `&rbu=${encodeURIComponent(rbuFilter)}`;
+				}
+
+				window.open(url, '_blank');
+			}
+
+			// Helper functions
+			function formatDate(dateString) {
+				if (!dateString) return "";
+				const date = new Date(dateString);
+				return date.toLocaleDateString('en-IN');
+			}
+
+			function formatDisplayDate(dateString) {
+				if (!dateString) return "";
+				const date = new Date(dateString);
+				return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+			}
+
+			function formatNumber(value) {
+				if (value === null || value === undefined) return "";
+				return parseFloat(value).toFixed(2);
+			}
+				
+	
+	  </script>
+	
+	
+	
+	
+	
+	
+	
+	
+	 <script>
+	function fetchMonthlyReport() {
+    const startDate = document.getElementById('monthlyReportStartDate').value;
+    const endDate = document.getElementById('monthlyReportEndDate').value;
+	
+
+    if (!startDate || !endDate) {
+        alert('Please select both start and end dates.');
+        return;
+    }
+
+    // Show the monthly report section
+    document.getElementById('monthlyReportSection').style.display = 'block';
+
+    // Show a loading spinner or message
+    document.getElementById('monthlyReportTableTitle').innerText = 'Loading...';
+
+    // Fetch data from the API
+    fetch(`${API_URL}/getMonthlyReport?startDate=${startDate}&endDate=${endDate}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log("API Response:", data); // Debugging line
+            if (data.data && data.data.length > 0) {
+                displayMonthlyReport(data.data); // Pass the data array
+                 renderReceivedChart(data.data); // Pass the data array
+                    renderDeliveredChart(data.data); // Pass the data array
+                document.getElementById('monthlyReportTableTitle').innerText = 'Monthly Report';
+            } else {
+                alert('No data found for the selected date range.');
+                document.getElementById('monthlyReportTableTitle').innerText = 'No Data Found';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching monthly report:', error);
+            alert('An error occurred while fetching the report.');
+            document.getElementById('monthlyReportTableTitle').innerText = 'Error Fetching Data';
+     
+	 });
+	  renderReceivedChart(data);
+    renderDeliveredChart(data);
+}
+
+function displayMonthlyReport(data) {
+    const tableBody = document.getElementById('monthly-report-table');
+    tableBody.innerHTML = ''; // Clear previous data
+
+    data.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${row.month}</td>
+            <td>${row.totalreceived}</td>
+            <td>${row.totaldelivered}</td>
+            <td>${row.totalsuppliers}</td>
+            <td>${row.co2Emissions}</td>
+            <td>${row.landfillvolume}</td>
+            <td>${row.energyusage}</td>
+            <td>${row.fossilfuelusage}</td>
+            <td>${row.waterusage}</td>
+            <td>${row.marineusage}</td>
+            <td>${row.totalbottlescollected}</td>
+        `;
+        tableBody.appendChild(tr);
+    });
+}
+
+// Register the plugin for data labels
+Chart.register(ChartDataLabels);
+
+let monthlyReceivedChart = null;
+let monthlyDeliveredChart = null;
+
+const monthOrder = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+];
+
+// Function to get the current theme (dark or light)
+function getCurrentTheme() {
+    return document.documentElement.hasAttribute('data-theme') && document.documentElement.getAttribute('data-theme') === 'dark';
+}
+
+// Render the "Total Received" chart
+function renderReceivedChart(data) {
+    const ctx = document.getElementById('monthlyReceivedChart').getContext('2d');
+
+    // Destroy old chart if exists
+    if (monthlyReceivedChart) {
+        monthlyReceivedChart.destroy();
+    }
+
+    // Sort data by year and month
+    data.sort((a, b) => {
+        const [monthA, yearA] = a.Month.split('-');
+        const [monthB, yearB] = b.Month.split('-');
+        const monthIndexA = monthOrder.indexOf(monthA);
+        const monthIndexB = monthOrder.indexOf(monthB);
+
+        // First compare years
+        if (yearA !== yearB) {
+            return yearA - yearB;
+        }
+
+        // If years are the same, compare months
+        return monthIndexA - monthIndexB;
+    });
+
+    const labels = data.map(row => row.month);
+    const totalReceived = data.map(row => parseFloat(row.totalreceived.replace(/,/g, '')) || 0);
+
+    const labelColor = getCurrentTheme() ? 'red' : 'blue'; // Change label color based on theme
+    const lineColor = getCurrentTheme() ? 'rgb(255, 99, 132)' : 'rgb(54, 162, 235)'; // Line color changes based on theme
+
+    monthlyReceivedChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: totalReceived,
+                backgroundColor: 'rgba(255, 99, 132, 0.2)', // Light red for Received
+                borderColor: lineColor, // Dynamic line color
+                borderWidth: 2,
+                tension: 0.4,
+                fill: true,
+                pointRadius: 4,
+                pointBackgroundColor: lineColor, // Point color
+                datalabels: {
+                    align: 'top',
+                    color: 'blue', // Label color (can be dynamically set based on the theme)
+                    font: {
+                        weight: 'bold',
+                        size: 12
+                    },
+                    formatter: (value) => value.toFixed(0) // Display the values rounded to the nearest whole number
+                }
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false, // Hide the legend
+                },
+                title: {
+                    display: true,
+                    text: 'Total Monthly Received Quantity (kg)', // Title for the chart
+                    color: 'red', // Always red title color
+                    font: {
+                        size: 18
+                    }
+                },
+                datalabels: {
+                    display: true // Make sure data labels are enabled globally
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        color: labelColor, // Dynamic label color for months
+                    },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                },
+                y: {
+                    ticks: {
+                        color: labelColor, // Dynamic label color for figures
+                    },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                }
+            }
+        }
+    });
+}
+
+// Render the "Total Delivered" chart
+function renderDeliveredChart(data) {
+    const ctx = document.getElementById('monthlyDeliveredChart').getContext('2d');
+
+    // Destroy old chart if exists
+    if (monthlyDeliveredChart) {
+        monthlyDeliveredChart.destroy();
+    }
+
+    // Sort data by year and month
+    data.sort((a, b) => {
+        const [monthA, yearA] = a.Month.split('-');
+        const [monthB, yearB] = b.Month.split('-');
+        const monthIndexA = monthOrder.indexOf(monthA);
+        const monthIndexB = monthOrder.indexOf(monthB);
+
+        // First compare years
+        if (yearA !== yearB) {
+            return yearA - yearB;
+        }
+
+        // If years are the same, compare months
+        return monthIndexA - monthIndexB;
+    });
+
+    const labels = data.map(row => row.month);
+    const totalDelivered = data.map(row => parseFloat(row.totaldelivered.replace(/,/g, '')) || 0);
+
+    const labelColor = getCurrentTheme() ? 'red' : 'blue'; // Change label color based on theme
+    const lineColor = getCurrentTheme() ? 'rgb(255, 99, 132)' : 'rgb(54, 162, 235)'; // Line color changes based on theme
+
+    monthlyDeliveredChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: totalDelivered,
+                backgroundColor: 'rgba(54, 162, 235, 0.2)', // Light blue for Delivered
+                borderColor: lineColor, // Dynamic line color
+                borderWidth: 2,
+                tension: 0.4,
+                fill: true,
+                pointRadius: 4,
+                pointBackgroundColor: lineColor, // Point color
+                datalabels: {
+                    align: 'top',
+                    color: 'blue', // Label color (can be dynamically set based on the theme)
+                    font: {
+                        weight: 'bold',
+                        size: 12
+                    },
+                    formatter: (value) => value.toFixed(0) // Display the values rounded to the nearest whole number
+                }
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false, // Hide the legend
+                },
+                title: {
+                    display: true,
+                    text: 'Total Monthly Delivered Quantity (kg)', // Title for the chart
+                    color: 'red', // Always red title color
+                    font: {
+                        size: 18
+                    }
+                },
+                datalabels: {
+                    display: true // Make sure data labels are enabled globally
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        color: labelColor, // Dynamic label color for months
+                    },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                },
+                y: {
+                    ticks: {
+                        color: labelColor, // Dynamic label color for figures
+                    },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                }
+            }
+        }
+    });
+}
+
+
+
+
+	
+	  </script>
+	
+	
+	 <script>
+	
+	// Function to Download as Excel
+function downloadExcel() {
+    const report = getReportData(); // Get the report data
+    if (!report || report.length === 0) {
+        alert('No data to download. Please generate the report first.');
+        return;
+    }
+
+    const headers = Object.keys(report[0]); // Get headers from the first row
+    const rows = report.map((row) => headers.map((header) => row[header])); // Get rows
+
+    // Use SheetJS library (https://sheetjs.com/)
+    const XLSX = window.XLSX; // Ensure you include the SheetJS library in your project
+
+    // Create a worksheet
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+
+    // Create a workbook
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Report');
+
+    // Generate Excel file and trigger download
+    XLSX.writeFile(workbook, 'Supplier_Proportional_Report.xlsx');
+}
+
+// Function to Download as CSV
+function downloadCSV() {
+    const report = getReportData(); // Get the report data
+    if (!report || report.length === 0) {
+        alert('No data to download. Please generate the report first.');
+        return;
+    }
+
+    const headers = Object.keys(report[0]); // Get headers from the first row
+    const rows = report.map((row) => headers.map((header) => row[header])); // Get rows
+
+    // Convert headers and rows to CSV format
+    const csvContent = [
+        headers.join(','), // Header row
+        ...rows.map((row) => row.join(',')) // Data rows
+    ].join('\n');
+
+    // Create a Blob and trigger download
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'Supplier_Proportional_Report.csv';
+    link.click();
+}
+
+// Function to Get Report Data
+function getReportData() {
+    const table = document.getElementById('supplier-proportional-table');
+    const rows = table.querySelectorAll('tr');
+    const headers = Array.from(document.querySelectorAll('#supplier-proportional-header th')).map((th) => th.innerText);
+
+    const report = [];
+    rows.forEach((row) => {
+        const cells = row.querySelectorAll('td');
+        if (cells.length > 0) {
+            const rowData = {};
+            cells.forEach((cell, index) => {
+                rowData[headers[index]] = cell.innerText;
+            });
+            report.push(rowData);
+        }
+    });
+
+    return report;
+}
+	
+	</script>
+	
+	
+	
+	 <script>
+async function generateSupplierProportionalReport() {
+    try {
+        // Get Start and End Dates from Input Fields
+        const startDate = document.getElementById('supplierProportionalStartDate').value;
+        const endDate = document.getElementById('supplierProportionalEndDate').value;
+
+        // Validate Dates
+        if (!startDate || !endDate) {
+            alert('Please select both start and end dates.');
+            return;
+        }
+
+        // Fetch Combined Data
+        const combinedResponse = await fetch(`${API_URL}/getCombinedData?startDate=${startDate}&endDate=${endDate}`);
+        const combinedData = await combinedResponse.json();
+        console.log('Combined Data:', combinedData); // Debugging: Log the API response
+
+        // Check if data is returned
+        if (!combinedData || !combinedData.receiptData || !combinedData.deliveryData) {
+            console.error('No data returned from API');
+            alert('No data returned from API. Please check the dates and try again.');
+            return;
+        }
+
+        // Extract Data from Combined Response
+        const receiptData = combinedData.receiptData;
+        const deliveryData = combinedData.deliveryData;
+
+        // Process Each Delivery Using FIFO Allocation
+        const report = [];
+        for (const delivery of deliveryData) {
+            const deliveryDate = delivery.DeliveryDate.split('T')[0]; // Extract only the date part
+            const fromRBU = delivery.fromRBU; // Get the RBU from the delivery data
+
+            // Filter Receipts for the Same RBU as Delivery
+            let relevantReceipts = receiptData.filter(
+                (receipt) => receipt.RBU === delivery.fromRBU
+            );
+
+            // Sort Relevant Receipts by Date (Oldest First)
+            relevantReceipts.sort((a, b) => new Date(a.ReceiptDate) - new Date(b.ReceiptDate));
+            console.log('Sorted Relevant Receipts (FIFO):', relevantReceipts);
+
+            // Initialize FIFO Allocation
+            let remainingDeliveryQty = delivery.total_delivery;
+            const fifoAllocation = {};
+
+            for (const receipt of relevantReceipts) {
+                if (remainingDeliveryQty <= 0) break; // Stop if delivery is fulfilled
+
+                const allocatedQty = Math.min(receipt.total_qty, remainingDeliveryQty);
+                const key = `${receipt.SupplierName} (${receipt.SupplierId})`;
+fifoAllocation[key] = (fifoAllocation[key] || 0) + allocatedQty;
+
+                remainingDeliveryQty -= allocatedQty;
+            }
+            console.log('FIFO Allocation:', fifoAllocation);
+
+            // Add to Report
+            report.push({
+                DeliveryDate: deliveryDate,
+                FromRBU: fromRBU, // Include the RBU in the report
+                DeliveryQty: Math.round(delivery.total_delivery), // Round to whole number
+                ...fifoAllocation // Spread operator to add supplier quantities dynamically
+            });
+        }
+        console.log('Report:', report);
+
+        // Display the Report
+        displaySupplierProportionalReport(report);
+    } catch (error) {
+        console.error('Error generating report:', error);
+        alert('An error occurred while generating the report. Please check the console for details.');
+    }
+}
+
+// Function to Display the Report in HTML
+function displaySupplierProportionalReport(report) {
+    const tableBody = document.getElementById('supplier-proportional-table');
+    const tableHeader = document.getElementById('supplier-proportional-header');
+    tableBody.innerHTML = ''; // Clear existing rows
+
+    // Get Unique Supplier Names from the Report
+    const uniqueSupplierNames = [...new Set(report.flatMap((row) => Object.keys(row).filter((key) => key !== 'DeliveryDate' && key !== 'DeliveryQty' && key !== 'FromRBU')))];
+    console.log('Unique Supplier Names:', uniqueSupplierNames);
+
+    // Update Table Header with Delivery Date, RBU, Delivery Quantity, and Supplier Names
+    tableHeader.innerHTML = `
+        <th>Delivery Date</th>
+        <th>From RBU</th>
+        <th>Delivery Quantity</th>
+        ${uniqueSupplierNames.map((supplierName) => `<th>${supplierName}</th>`).join('')}
+    `;
+
+    // Initialize Totals
+    const totals = {
+        DeliveryQty: 0,
+    };
+    uniqueSupplierNames.forEach((supplierName) => {
+        totals[supplierName] = 0; // Initialize totals for each supplier
+    });
+
+    // Add Rows to the Table and Calculate Totals
+    report.forEach((row) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${row.deliverydate}</td>
+            <td>${row.fromrbu}</td>
+            <td>${Math.round(row.deliveryqty).toLocaleString()}</td> <!-- Format Delivery Quantity as integer -->
+            ${uniqueSupplierNames.map((supplierName) => `<td>${Math.round(row[supplierName] || 0).toLocaleString()}</td>`).join('')} <!-- Format Supplier Quantities as integers -->
+        `;
+        tableBody.appendChild(tr);
+
+        // Update Totals
+        totals.DeliveryQty += Math.round(row.deliveryqty) || 0;
+        uniqueSupplierNames.forEach((supplierName) => {
+            totals[supplierName] += Math.round(row[supplierName]) || 0;
+        });
+    });
+
+    // Add Total Row
+    const totalRow = document.createElement('tr');
+    totalRow.style.fontWeight = 'bold'; // Make the total row bold
+    totalRow.innerHTML = `
+        <td>Total</td>
+        <td></td> <!-- Empty cell for RBU -->
+        <td>${Math.round(totals.DeliveryQty).toLocaleString()}</td> <!-- Format Total Delivery Quantity as integer -->
+        ${uniqueSupplierNames.map((supplierName) => `<td>${Math.round(totals[supplierName]).toLocaleString()}</td>`).join('')} <!-- Format Total Supplier Quantities as integers -->
+    `;
+    tableBody.appendChild(totalRow);
+}
+    </script>
+	
+ <script>
+async function generateProductionReport() {  // Changed to match your HTML onclick
+    try {
+        const startDate = document.getElementById('productionStartDate').value;
+        const endDate = document.getElementById('productionEndDate').value;
+
+        if (!startDate || !endDate) {
+            alert('Please select both start and end dates.');
+            return;
+        }
+
+        const response = await fetch(`${API_URL}/getProductionBreakdown?startDate=${startDate}&endDate=${endDate}`);
+        const data = await response.json();
+
+        if (data.status !== 'success' || !data.data) {
+            alert('No data returned or error occurred.');
+            return;
+        }
+
+        displayProductionResults(data.data);  // Changed to match your display function
+    } catch (error) {
+        console.error('Error generating production report:', error);
+        alert('An error occurred while generating the report.');
+    }
+}
+
+function displayProductionResults(data) {
+    const tableBody = document.getElementById('production-results');
+    tableBody.innerHTML = '';
+
+    data.forEach(production => {
+        const row = document.createElement('tr');
+
+        // Build supplier breakdown HTML
+        let supplierHtml = '<ul style="margin:0; padding-left:20px;">';
+        production.suppliers.forEach(supplier => {
+            supplierHtml += `<li>${supplier.supplierName} (${supplier.rbu}): ${supplier.allocatedQuantity.toFixed(2)} kg</li>`;
+
+        });
+        supplierHtml += '</ul>';
+
+        row.innerHTML = `
+            <td style="padding:8px; border:1px solid #ddd;">${production.productionDate}</td>
+            <td style="padding:8px; border:1px solid #ddd;">${production.totalQuantity.toFixed(2)} kg</td>
+            <td style="padding:8px; border:1px solid #ddd;">${supplierHtml}</td>
+        `;
+        tableBody.appendChild(row);
+    });
+}
+
+
+
+// Add these functions to your existing script
+function downloadCSV() {
+    const startDate = document.getElementById('productionStartDate').value;
+    const endDate = document.getElementById('productionEndDate').value;
+    
+    if (!startDate || !endDate) {
+        alert('Please generate the report first by selecting dates and clicking Generate Report');
+        return;
+    }
+    
+    const table = document.getElementById('production-results');
+    if (table.rows.length === 0) {
+        alert('No data available to download');
+        return;
+    }
+    
+    let csvContent = "Production Date,Total Qty (kg),Supplier Breakdown\n";
+    
+    Array.from(table.rows).forEach(row => {
+        const cells = row.cells;
+        const productionDate = cells[0].textContent;
+        const totalQty = cells[1].textContent.replace(' kg', '');
+        
+        // Extract supplier breakdown from the list items
+        const supplierList = cells[2].querySelectorAll('li');
+        const suppliers = Array.from(supplierList).map(li => {
+            const text = li.textContent;
+            return text.replace(': ', ' - ').replace(' kg', '');
+        }).join('; ');
+        
+        csvContent += `"${productionDate}","${totalQty}","${suppliers}"\n`;
+    });
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `production_report_${startDate}_to_${endDate}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+function downloadExcel() {
+    const startDate = document.getElementById('productionStartDate').value;
+    const endDate = document.getElementById('productionEndDate').value;
+    
+    if (!startDate || !endDate) {
+        alert('Please generate the report first by selecting dates and clicking Generate Report');
+        return;
+    }
+    
+    const table = document.getElementById('production-results');
+    if (table.rows.length === 0) {
+        alert('No data available to download');
+        return;
+    }
+    
+    // Create Excel workbook
+    const workbook = XLSX.utils.book_new();
+    const worksheetData = [];
+    
+    // Add headers
+    worksheetData.push(["Production Date", "Total Qty (kg)", "Supplier Breakdown"]);
+    
+    // Add data rows
+    Array.from(table.rows).forEach(row => {
+        const cells = row.cells;
+        const productionDate = cells[0].textContent;
+        const totalQty = cells[1].textContent.replace(' kg', '');
+        
+        // Extract supplier breakdown from the list items
+        const supplierList = cells[2].querySelectorAll('li');
+        const suppliers = Array.from(supplierList).map(li => li.textContent).join('\n');
+        
+        worksheetData.push([productionDate, parseFloat(totalQty), suppliers]);
+    });
+    
+    const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Production Report");
+    
+    // Generate Excel file
+    XLSX.writeFile(workbook, `production_report_${startDate}_to_${endDate}.xlsx`);
+}
+
+
+
+
+
+
+
+</script>
+
+
+
+	
+	
+		<script>
+	
+	document.getElementById('downloadSupplierExcel').addEventListener('click', async () => {
+    const apiUrl = `${API_URL}/getAllSupplierDetails?format=excel`;
+    window.location.href = apiUrl;
+});
+
+document.getElementById('downloadSupplierCsv').addEventListener('click', async () => {
+    const apiUrl = `${API_URL}/getAllSupplierDetails?format=csv`;
+    window.location.href = apiUrl;
+});
+	   
+	   
+	   
+	   
+	   </script>
+	   
+	   
+	<script>
+	
+	 // Supplier list
+	
+	async function fetchSupplierDetails() {
+    const rbuFilter = document.getElementById('rbuFilter').value; // Get selected RBU
+    const apiUrl = `${API_URL}/getAllSupplierDetails?rbu=${rbuFilter}`; // Pass RBU as query parameter
+
+    try {
+        const response = await fetch(apiUrl);
+        if (!response.ok) {
+            throw new Error(`Failed to fetch data: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log('Supplier Data:', data); // Debugging
+
+        // Show the supplier details section
+        document.getElementById('supplierDetailsSection').style.display = 'block';
+
+        // Update the table with the fetched data
+        updateSupplierTable(data);
+    } catch (error) {
+        console.error("Error fetching supplier details:", error);
+        alert(`There was an error fetching supplier details: ${error.message}`);
+    }
+}
+
+function updateSupplierTable(data) {
+    const tableBody = document.getElementById('supplier-table');
+    tableBody.innerHTML = "";
+
+    if (data && data.data && Array.isArray(data.data)) {
+        data.data.forEach(row => {
+            tableBody.innerHTML += `
+                <tr>
+                    <td>${row.supplierid }</td>
+                    <td>${row.rbu}</td>
+                    <td style="width: 100px; min-width: 100px;">${formatDate(row.date) || ""}</td>
+                    <td>${row.name }</td>
+                    <td>${row.address }</td>
+                    <td>${row.phone }</td>
+                    <td>${row.male }</td>
+                    <td>${row.female }</td>
+                    <td>${row.others }</td>
+                    <td>${row.category }</td>
+                </tr>
+            `;
+        });
+    } else {
+        tableBody.innerHTML = "<tr><td colspan='10'>No data available</td></tr>";
+    }
+}
+	
+	   </script>
+	   
+	   
+	<script>
+    // Worker payment report
+
+// Fetch Worker Payment Data
+async function fetchWorkerPayment() {
+    const startDate = document.getElementById('workerpaymentStartDate').value;
+    const endDate = document.getElementById('workerpaymentEndDate').value;
+
+    if (!startDate || !endDate) {
+        alert('Please select both start and end dates.');
+        return;
+    }
+
+    try {
+        console.log(`Fetching data from API with startDate=${startDate} & endDate=${endDate}`);
+        const response = await fetch(`${API_URL}/workerPaymentReport?startDate=${startDate}&endDate=${endDate}`);
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+
+        const result = await response.json();
+        console.log('API Response:', result);
+
+        if (result.status === 'success') {
+            updatePaymentTable(result.data);
+        } else {
+            alert(result.message);
+            document.getElementById('payment-table').innerHTML = `<tr><td colspan="6">${result.message}</td></tr>`;
+        }
+    } catch (error) {
+        console.error('Error fetching worker payment report:', error);
+        alert('Failed to fetch worker payment report. Please check console for details.');
+    }
+}
+
+// Update Payment Table
+function updatePaymentTable(data) {
+    const tableBody = document.getElementById('payment-table');
+    tableBody.innerHTML = ''; // Clear previous data
+
+    if (data && Array.isArray(data) && data.length > 0) {
+        data.forEach(worker => {
+            const row = `
+                <tr>
+                    <td>${worker.pickerPhone || ''}</td>
+                    <td>${worker.pickerName || ''}</td>
+                    <td>${worker.totalCollected || 0}</td>
+                    <td>${worker.totalAmount || 0}</td>
+                    <td>${worker.totalPaid || 0}</td>
+                    <td>${worker.remainingAmount || 0}</td>
+                </tr>
+            `;
+            tableBody.insertAdjacentHTML('beforeend', row);
+        });
+    } else {
+        tableBody.innerHTML = `<tr><td colspan="6">No data available</td></tr>`;
+    }
+}
+
+// Download Report
+function downloadReport(format) {
+    const startDate = document.getElementById('workerpaymentStartDate').value;
+    const endDate = document.getElementById('workerpaymentEndDate').value;
+
+    if (!startDate || !endDate) {
+        alert('Please select both start and end dates.');
+        return;
+    }
+
+    window.location.href = `${API_URL}/workerPaymentReport?startDate=${startDate}&endDate=${endDate}&format=${format}`;
+}
+
+</script>
+
+	   
+	   
+	   
+	
+	
+	
+	
+	
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const body = document.body;
+    const themeToggleBtn = document.querySelector(".theme-toggle-btn");
+
+    // Ensure `reportChart` is declared globally
+    let reportChart;
+
+    // Function to initialize the chart
+    function initializeChart() {
+        const ctx = document.getElementById("chartCanvas").getContext("2d");
+
+        reportChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: datasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    datalabels: {
+                        anchor: 'end',
+                        align: 'top',
+                        font: {
+                            weight: 'bold',
+                            size: 12
+                        },
+                        color: body.classList.contains("dark-mode") ? "white" : "black",
+                        formatter: (value) => value.toFixed(2),
+                    },
+                    legend: {
+                        labels: {
+                            color: body.classList.contains("dark-mode") ? "white" : "black"
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'RBU / Month',
+                            color: body.classList.contains("dark-mode") ? "white" : "black"
+                        },
+                        ticks: {
+                            color: body.classList.contains("dark-mode") ? "white" : "black"
+                        },
+                        grid: {
+                            color: body.classList.contains("dark-mode") ? "#555" : "#ccc"
+                        }
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: 'Quantity (kg)',
+                            color: body.classList.contains("dark-mode") ? "white" : "black"
+                        },
+                        ticks: {
+                            color: body.classList.contains("dark-mode") ? "white" : "black"
+                        },
+                        grid: {
+                            color: body.classList.contains("dark-mode") ? "#555" : "#ccc"
+                        },
+                        beginAtZero: true
+                    }
+                }
+            },
+            plugins: [ChartDataLabels]
+        });
+    }
+
+    // Function to update chart colors
+    function updateChartColors(chart) {
+        if (!chart) return;
+
+        const textColor = body.classList.contains("dark-mode") ? "white" : "black";
+        const gridColor = body.classList.contains("dark-mode") ? "#555" : "#ccc";
+
+        chart.options.plugins.datalabels.color = textColor;
+        chart.options.plugins.legend.labels.color = textColor;
+
+        chart.options.scales.x.title.color = textColor;
+        chart.options.scales.x.ticks.color = textColor;
+        chart.options.scales.x.grid.color = gridColor;
+
+        chart.options.scales.y.title.color = textColor;
+        chart.options.scales.y.ticks.color = textColor;
+        chart.options.scales.y.grid.color = gridColor;
+
+        chart.update();
+    }
+
+    // Theme toggle functionality
+    themeToggleBtn.addEventListener("click", function () {
+        body.classList.toggle("dark-mode");
+        body.classList.toggle("light-mode");
+
+        // Update chart colors after theme toggle
+        updateChartColors(reportChart);
+    });
+
+    // Initialize the chart
+    initializeChart();
+});
+</script>
+
+	   
+	   
+	   
+	   
+<script>
+   async function fetchDashboardData() {
+    console.log("Fetching data...");
+
+    let startDate = document.getElementById('dashboardStartDate').value;
+    let endDate = document.getElementById('dashboardEndDate').value;
+
+    // Check if dates are selected
+    if (!startDate || !endDate) {
+        alert("Please select a date range.");
+        return;
+    }
+
+    // Convert to 'YYYY-MM-DD' format
+    startDate = new Date(startDate).toISOString().split('T')[0];
+    endDate = new Date(endDate).toISOString().split('T')[0];
+
+    // Log the date values to ensure they are correct
+    console.log("Start Date:", startDate);
+    console.log("End Date:", endDate);
+
+    try {
+        const apiUrl = `${API_URL}/api/dashboard?startDate=${startDate}&endDate=${endDate}`;
+        console.log('Fetching dashboard data from:', apiUrl);
+
+        const response = await fetch(apiUrl);
+
+        console.log('Response Status:', response.status);
+
+        // Log response details for better debugging
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.log('Error details:', errorText);
+            alert(`Error fetching data. Status: ${response.status}, Error: ${errorText}`);
+            return;
+        }
+
+        const data = await response.json();
+        console.log('Dashboard Data:', data);
+
+      // Update UI with received data
+	document.getElementById("totalReceived").innerText = (data.totalReceived || 0).toLocaleString();
+	document.getElementById("totalDelivery").innerText = (data.totalDelivery || 0).toLocaleString();
+	document.getElementById("totalSuppliers").innerText = (data.totalSuppliers || 0).toLocaleString();
+	document.getElementById("totalBhangari").innerText = (data.totalBhangari || 0).toLocaleString();
+	document.getElementById("totalPicker").innerText = (data.totalPicker || 0).toLocaleString();
+	document.getElementById("totalOthers").innerText = (data.totalOthers || 0).toLocaleString();
+	document.getElementById("totalIwp").innerText = (data.totalIwp || 0).toLocaleString();
+	document.getElementById("marineUsage").innerText = (data.marineUsage || 0).toLocaleString();
+
+// Calculate and update Environmental KPIs
+document.getElementById("co2Emissions").innerText = (data.totalReceived * 0.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+document.getElementById("landfillVolume").innerText = (data.totalReceived * 0.01).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+document.getElementById("energyUsage").innerText = (data.totalReceived * 5.56).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+document.getElementById("fossilFuelUsage").innerText = (data.totalReceived * 0.0055).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+document.getElementById("waterUsage").innerText = (data.totalReceived * 1000).toLocaleString();
+document.getElementById("totalbottlecollected").innerText = (data.totalReceived * 40).toLocaleString();
+
+
+
+        // Render chart with month-wise data
+      // Render chart with month-wise data
+        if (data.months && data.monthlyReceived && data.monthlyDelivery) {
+            renderChart(data.months, data.monthlyReceived, data.monthlyDelivery);
+        } else {
+            console.warn("No chart data received.");
+        }
+    } catch (error) {
+        console.error("Fetch error:", error);
+        alert("Error fetching dashboard data. Please check the console for details.");
+    }
+}
+
+function renderChart(months, monthlyReceived, monthlyDelivery) {
+    const ctx = document.getElementById("monthlyChart").getContext("2d");
+
+    // Destroy existing chart if it exists (prevents multiple charts)
+    if (window.myDashboardChart) {
+        window.myDashboardChart.destroy();
+    }
+
+    window.myDashboardChart = new Chart(ctx, {
+        type: "bar", // Use bar chart
+        data: {
+            labels: months, // X-axis labels (months)
+            datasets: [
+                {
+                    label: "Total Quantity Received", // Label for the first dataset
+                    data: monthlyReceived, // Y-axis data for received quantities
+                    backgroundColor: '#4CAF50', // Green
+                    borderColor: '#388E3C',
+                    borderWidth: 1
+                },
+                {
+                    label: "Total Quantity Delivered", // Label for the second dataset
+                    data: monthlyDelivery, // Y-axis data for delivered quantities
+                    backgroundColor: '#191970', // Matte Blue
+                    borderColor: '#357ABD', // Slightly darker Matte Blue
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false, // Allow chart to resize freely
+            plugins: {
+                datalabels: {
+                    anchor: 'end', // Position the label at the end of the bar
+                    align: 'top', // Align the label at the top of the bar
+                    font: {
+                        weight: 'bold',
+                        size: 12
+                    },
+                    color: 'Red', // Label text color
+                    formatter: (value) => value.toFixed(2) // Display values with 2 decimal places
+                },
+                legend: {
+                display: true,
+                position: "top", // Display legend at the top
+                labels: {
+                    color: 'Blue', // Legend text color
+                    font: {
+                        size: 14
+                    }
+                }
+            },
+            title: {
+                display: true,
+                text: 'Monthly Received and Delivered Quantities', // Graph heading
+                color: 'Red', // Title text color
+                font: {
+                    size: 16,
+                    weight: 'bold'
+                },
+                padding: {
+                    top: 10,
+                    bottom: 20
+                }
+            }
+        },
+            scales: {
+            x: {
+                title: {
+                    display: true,
+                    text: 'Months', // X-axis label
+                    color: 'Blue', // X-axis title text color
+                    font: {
+                        size: 14,
+                        weight: 'bold'
+                    }
+                },
+                ticks: {
+                    color: 'Blue' // X-axis label text color
+                },
+                grid: {
+                    color: '#555' // Dark grid lines for contrast
+                }
+            },
+            y: {
+                title: {
+                    display: true,
+                    text: 'Quantity (kg)', // Y-axis label
+                    color: 'blue', // Y-axis title text color
+                    font: {
+                        size: 14,
+                        weight: 'bold'
+                    }
+                },
+                ticks: {
+                    color: 'Blue' // Y-axis label text color
+                },
+                grid: {
+                    color: '#555' // Dark grid lines for contrast
+                },
+                beginAtZero: true // Start Y-axis from 0
+            }
+        }
+    },
+    plugins: [ChartDataLabels] // Explicitly register the datalabels plugin
+});
+}
+</script>
+
+
+    <script>
+	
+        let selectedReportType = "rbu-wise-delivery";
+        let reportChart = null;
+
+        function showReport(type) {
+            selectedReportType = type;
+            fetchReportSummary();
+		
+        }
+
+        async function fetchReportSummary() {
+            let startDate = document.getElementById('reportStartDate').value;
+            let endDate = document.getElementById('reportEndDate').value;
+
+            if (!startDate || !endDate) {
+                alert("Please select a date range.");
+                return;
+            }
+
+            // Convert to 'YYYY-MM-DD' format
+            startDate = new Date(startDate).toISOString().split('T')[0];
+            endDate = new Date(endDate).toISOString().split('T')[0];
+
+            let apiUrl = "";
+            if (selectedReportType === "rbu-wise-delivery") {
+                apiUrl = `${API_URL}/getRBUWiseDelivery?startDate=${startDate}&endDate=${endDate}`;
+            } else if (selectedReportType === "rbu-wise-receive") {
+                apiUrl = `${API_URL}/getTotalQuantityReceivedRBU?startDate=${startDate}&endDate=${endDate}`;
+            } else if (selectedReportType === "rbu-qty-value") {
+                apiUrl = `${API_URL}/getTotalQuantityAndValueReceivedRBU?startDate=${startDate}&endDate=${endDate}`;
+            }else if (selectedReportType === "factory-wise-receive") {
+                apiUrl = `${API_URL}/getRBUWiseReceiveFactory?startDate=${startDate}&endDate=${endDate}`;
+            }else if (selectedReportType === "rbu-wise-receive-delivery") {
+                apiUrl = `${API_URL}/getRBUWiseReceivedAndDelivery?startDate=${startDate}&endDate=${endDate}`;
+            }else if (selectedReportType === "supplier-wise-receive") {
+                apiUrl = `${API_URL}/getTotalQuantityReceivedSupplier?startDate=${startDate}&endDate=${endDate}`;
+            }
+			
+			
+            
+
+            console.log('Fetching data from: ' + apiUrl); // Debugging
+            try {
+                const response = await fetch(apiUrl);
+                console.log('Response Status:', response.status); // Debugging response status
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch data");
+                }
+
+                const data = await response.json();
+                console.log('API Response Data:', data); // Debugging response data
+                updateTable(data, selectedReportType);
+                updateChart(data, selectedReportType);
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                alert("There was an error fetching the report. Please try again later.");
+            }
+        }
+		
+		
+
+       function updateTable(data, reportType) {
+		const tableHeader = document.getElementById('report-header-summary');
+		const tableBody = document.getElementById('report-table-summary');
+		const tableTitle = document.getElementById('SumamrytableTitle');
+
+		let title = "";
+		tableBody.innerHTML = "";
+		
+
+		if (reportType === "rbu-wise-delivery") {
+			title = "RBU Wise Delivery Report";
+			tableHeader.innerHTML = "<th>RBU</th><th>Total Quantity (kg)</th>";
+			if (data.data && Array.isArray(data.data)) {
+				let totalDelivery = 0;
+				data.data.forEach(row => {
+					totalDelivery += row.total_delivery;
+					tableBody.innerHTML += `<tr><td>${row.fromrbu}</td><td>${row.total_delivery.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
+				});
+				// Add total row
+				tableBody.innerHTML += `<tr><td><strong>Total</strong></td><td><strong>${totalDelivery.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td></tr>`;
+			} else {
+				tableBody.innerHTML = "<tr><td colspan='2'>No data available</td></tr>";
+			}
+		} else if (reportType === "rbu-wise-receive") {
+			title = "RBU Wise Receiving Report";
+			tableHeader.innerHTML = "<th>RBU</th><th>Total Quantity Received (kg)</th>";
+			if (data.data && Array.isArray(data.data)) {
+				let totalReceived = 0;
+				data.data.forEach(row => {
+					totalReceived += row.total_qty;
+					tableBody.innerHTML += `<tr><td>${row.rbu}</td><td>${row.total_qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
+				});
+				// Add total row
+				tableBody.innerHTML += `<tr><td><strong>Total</strong></td><td><strong>${totalReceived.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td></tr>`;
+			} else {
+				tableBody.innerHTML = "<tr><td colspan='2'>No data available</td></tr>";
+			}
+		} else if (reportType === "rbu-qty-value") {
+			title = "RBU Wise Quantity and Value Report";
+			tableHeader.innerHTML = `
+				<th>RBU</th>
+				<th>Mixed Qty (kg)</th>
+				<th>Mixed Value (BDT)</th>
+				<th>Non-pet Qty (kg)</th>
+				<th>Non-pet Value (BDT)</th>
+				<th>Amber Qty (kg)</th>
+				<th>Amber Value (BDT)</th>
+				<th>Total Qty (kg)</th>
+				<th>Total Value (BDT)</th>
+			`;
+			if (data.data && Array.isArray(data.data)) {
+				let totalMixedQty = 0, totalMixedValue = 0, totalNonQty = 0, totalNonValue = 0, totalAmberQty = 0, totalAmberValue = 0;
+				data.data.forEach(row => {
+					totalMixedQty += row.total_mixed_qty;
+					totalMixedValue += row.total_mixed_value;
+					totalNonQty += row.total_non_qty;
+					totalNonValue += row.total_non_value;
+					totalAmberQty += row.total_amber_qty;
+					totalAmberValue += row.total_amber_value;
+					tableBody.innerHTML += `
+						<tr>
+							<td>${row.rbu}</td>
+							<td>${row.total_mixed_qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${row.total_mixed_value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${row.total_non_qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${row.total_non_value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${row.total_amber_qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${row.total_amber_value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${(row.total_mixed_qty + row.total_non_qty + row.total_amber_qty).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${(row.total_mixed_value + row.total_non_value + row.total_amber_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+						</tr>
+					`;
+				});
+				// Add total row
+				tableBody.innerHTML += `
+					<tr>
+						<td><strong>Total</strong></td>
+						<td><strong>${totalMixedQty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${totalMixedValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${totalNonQty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${totalNonValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${totalAmberQty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${totalAmberValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${(totalMixedQty + totalNonQty + totalAmberQty).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${(totalMixedValue + totalNonValue + totalAmberValue).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+					</tr>
+				`;
+			} else {
+				tableBody.innerHTML = "<tr><td colspan='9'>No data available</td></tr>";
+			}
+		} else if (reportType === "factory-wise-receive") {
+			title = "BPCL Factory Receiving Report";
+			tableHeader.innerHTML = `
+				<th>RBU</th>
+				<th>Product Type</th>
+				<th>Total Received Qty</th>
+			`;
+			if (data.data && Array.isArray(data.data)) {
+				let totalReceived = 0;
+				data.data.forEach(row => {
+					totalReceived += row.total_received;
+					tableBody.innerHTML += `
+						<tr>
+							<td>${row.fromRBU}</td>
+							<td>${row.producttype}</td>
+							<td>${row.total_received.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+						</tr>
+					`;
+				});
+				// Add total row
+				tableBody.innerHTML += `<tr><td colspan='2'><strong>Total</strong></td><td><strong>${totalReceived.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td></tr>`;
+			} else {
+				tableBody.innerHTML = "<tr><td colspan='3'>No data available</td></tr>";
+			}
+		}else if (reportType === "rbu-wise-receive-delivery") {
+			title = "RBU Wise Receiving and Delivery Report";
+			tableHeader.innerHTML = `
+				<th>RBU</th>
+				<th>Total Received Qty</th>
+				<th>Total Delivery Qty</th>
+			`;
+			if (data.data && Array.isArray(data.data)) {
+				let totalReceived = 0, totalDelivery = 0;
+				data.data.forEach(row => {
+					totalReceived += row.total_received;
+					totalDelivery += row.total_delivery;
+					tableBody.innerHTML += `
+						<tr>
+							<td>${row.rbu}</td>
+							<td>${row.total_received.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+							<td>${row.total_delivery.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+						</tr>
+					`;
+				});
+				// Add total row
+				tableBody.innerHTML += `
+					<tr>
+						<td><strong>Total</strong></td>
+						<td><strong>${totalReceived.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+						<td><strong>${totalDelivery.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+					</tr>
+				`;
+			} else {
+					console.log("No data available");
+					tableBody.innerHTML = "<tr><td colspan='2'>No data available</td></tr>";
+				}
+			}else if (reportType === "supplier-wise-receive") {
+			console.log("Fetching supplier-wise receive report...");
+			title = "Supplier Wise Receiving Report";
+			tableHeader.innerHTML = "<th>RBU</th><th>Supplier</th><th>Total Quantity Received (kg)</th>";
+			if (data.data && Array.isArray(data.data)) {
+				console.log("Data received:", data.data);
+				let totalReceived = 0;
+				data.data.forEach(row => {
+					totalReceived += row.total_qty;
+					tableBody.innerHTML += `
+						<tr>
+							<td>${row.rbu}</td>
+							<td>${row.suppliername}</td>
+							<td>${row.total_qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+						</tr>`;
+				});
+				// Add total row
+				tableBody.innerHTML += `
+					<tr>
+						<td colspan="2"><strong>Total</strong></td>
+						<td><strong>${totalReceived.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+					</tr>`;
+			} else {
+				console.log("No data available");
+				tableBody.innerHTML = "<tr><td colspan='3'>No data available</td></tr>";
+			}
+		}
+		// Set the title dynamically
+		tableTitle.innerText = title;
+
+
+
+
+				// Function to format date as dd-mmm-yy
+				function formatDate(dateString) {
+					if (!dateString) return 'N/A'; // Handle null or undefined dates
+
+					const date = new Date(dateString);
+					if (isNaN(date.getTime())) {
+						return 'Invalid Date'; // Handle invalid date strings
+					}
+
+					const day = String(date.getDate()).padStart(2, '0'); // dd
+					const month = date.toLocaleString('default', { month: 'short' }); // mmm
+					const year = String(date.getFullYear()).slice(-2); // yy
+
+					return `${day}-${month}-${year}`;
+				}
+
+        }
+		
+		
+
+
+function updateChart(data, reportType) {
+console.log("Report Type:", reportType); // Debugging: Check the reportType value
+
+        const chartContainer = document.querySelector('.chart-container');
+        const chartCanvas = document.getElementById('reportChart');
+
+        // Hide the chart canvas for "factory-wise-receive"
+        if (reportType === "factory-wise-receive") {
+            console.log("Hiding chart for factory-wise-receive"); // Debugging
+            chartCanvas.style.display = 'none'; // Hide the chart canvas
+            return; // Exit function to prevent chart rendering
+        }
+		
+		  // Hide the chart canvas for "factory-wise-receive"
+        if (reportType === "supplier-wise-receive") {
+            console.log("Hiding chart for factory-wise-receive"); // Debugging
+            chartCanvas.style.display = 'none'; // Hide the chart canvas
+            return; // Exit function to prevent chart rendering
+        }
+
+        // Show chart canvas for other reports
+        chartCanvas.style.display = 'block'; // Show the chart canvas		
+				
+            const ctx = document.getElementById('reportChart').getContext('2d');
+            let labels = [];
+            let quantities = [];
+			let receivedQuantities = [];
+			let deliveredQuantities = [];
+			
+
+
+            if (reportType === "rbu-wise-delivery") {
+                if (data.data && Array.isArray(data.data)) {
+                    labels = data.data.map(row => row.fromrbu);
+                    quantities = data.data.map(row => row.total_delivery);
+                }
+            } else if (reportType === "rbu-wise-receive") {
+                if (data.data && Array.isArray(data.data)) {
+                    labels = data.data.map(row => row.rbu);
+                    quantities = data.data.map(row => row.total_qty);
+                }
+            } else if (reportType === "rbu-qty-value") {
+                if (data.data && Array.isArray(data.data)) {
+                    labels = data.data.map(row => row.rbu);
+                    quantities = data.data.map(row => row.total_mixed_qty + row.total_non_qty + row.total_amber_qty);
+                }
+            }  else if (reportType === "rbu-wise-receive-delivery") {
+				if (data.data && Array.isArray(data.data)) {
+					labels = data.data.map(row => row.rbu);
+					receivedQuantities = data.data.map(row => row.total_received);
+					deliveredQuantities = data.data.map(row => row.total_delivery);
+				}
+			}
+
+			
+
+             // Destroy existing chart if it exists
+    if (reportChart) {
+        console.log("Destroying existing chart"); // Debugging
+        reportChart.destroy();
+    }
+			// Dynamically create datasets based on report type
+    let datasets = [];
+    if (reportType === "rbu-wise-receive-delivery") {
+        // Add received and delivered datasets
+        datasets.push({
+            label: 'Total Received (kg)',
+            data: receivedQuantities,
+            backgroundColor: '#4CAF50', // green
+            borderColor: '#388E3C',
+            borderWidth: 1
+        });
+        datasets.push({
+            label: 'Total Delivered (kg)',
+            data: deliveredQuantities,
+            backgroundColor: '#191970', // Matte Blue
+            borderColor: '#357ABD', // Slightly darker Matte Blue
+            borderWidth: 1
+        });
+    } else {
+        // Add quantities dataset for other report types
+        datasets.push({
+            label: 'Total Quantity (kg)',
+            data: quantities,
+            backgroundColor: '#4CAF50', // Green
+            borderColor: '#388E3C',
+            borderWidth: 1
+        });
+    }
+
+            reportChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'top',
+                            font: {
+                                weight: 'bold',
+                                size: 12
+                            },
+                            color: 'Red',
+                            formatter: (value) => value.toFixed(2),
+                        },
+						  legend: {
+                display: true,
+                position: "top", // Display legend at the top
+                labels: {
+                    color: 'Blue', // Legend text color
+                    font: {
+                        size: 14
+                    }
+                }
+            },
+            title: {
+                display: true,
+                text: 'RBU Wise Total quantities', // Graph heading
+                color: 'Red', // Title text color
+                font: {
+                    size: 16,
+                    weight: 'bold'
+                },
+                padding: {
+                    top: 10,
+                    bottom: 20
+                }
+            }
+        },
+							
+                    scales: {
+            x: { 
+                title: { 
+                    display: true, 
+                    text: 'RBU / Month',
+                    color: 'Blue' // X-axis title text color
+                },
+                ticks: {
+                    color: 'Blue' // X-axis label text color
+                },
+                grid: {
+                    color: '#555' // Dark grid lines for contrast
+                }
+            },
+            y: { 
+                title: { 
+                    display: true, 
+                    text: 'Quantity (kg)',
+                    color: 'Blue' // Y-axis title text color
+                },
+                ticks: {
+                    color: 'Blue' // Y-axis label text color
+                },
+                grid: {
+                    color: '#555' // Dark grid lines for contrast
+                },
+                beginAtZero: true
+            }
+        }
+    },
+    plugins: [ChartDataLabels]
+            });
+			
+			
+
+			
+        }
+    </script>
+	
+	<script>
+// Excel Download
+document.getElementById('downloadExcel').addEventListener('click', () => {
+    const startDate = document.getElementById('reportdetailsStartDate').value;
+    const endDate = document.getElementById('reportdetailsEndDate').value;
+
+    if (!startDate || !endDate) {
+        alert("Please select start and end dates.");
+        return;
+    }
+
+    let apiUrl;
+    if (selectedReportTypeDetails === 'delivery-details') {
+        apiUrl = `/getRBUWiseDeliveryDetails?startDate=${startDate}&endDate=${endDate}&format=excel`;
+    } else if (selectedReportTypeDetails === 'factory-receive-details') {
+        apiUrl = `/getRBUWiseReceiveDetails?startDate=${startDate}&endDate=${endDate}&format=excel`;
+    } else if (selectedReportTypeDetails === 'hub-receive-details') {
+        apiUrl = `/getRBUWiseReceiveHubDetails?startDate=${startDate}&endDate=${endDate}&format=excel`;
+    } else if (selectedReportTypeDetails === 'bhangari-details') {
+        apiUrl = `/getBhangariDetails?startDate=${startDate}&endDate=${endDate}&format=excel`;
+    } else if (selectedReportTypeDetails === 'worker-details') {
+        apiUrl = `/getWorkerDetails?startDate=${startDate}&endDate=${endDate}&format=excel`;
+    } else if (selectedReportTypeDetails === 'picker-details') {
+        apiUrl = `/getPickerDetails?startDate=${startDate}&endDate=${endDate}&format=excel`;
+    }
+
+    console.log("Download Excel URL:", apiUrl);
+    window.location.href = apiUrl;
+});
+
+// CSV Download
+document.getElementById('downloadCsv').addEventListener('click', () => {
+    const startDate = document.getElementById('reportdetailsStartDate').value;
+    const endDate = document.getElementById('reportdetailsEndDate').value;
+
+    if (!startDate || !endDate) {
+        alert("Please select start and end dates.");
+        return;
+    }
+
+    let apiUrl;
+    if (selectedReportTypeDetails === 'delivery-details') {
+        apiUrl = `/getRBUWiseDeliveryDetails?startDate=${startDate}&endDate=${endDate}&format=csv`;
+    } else if (selectedReportTypeDetails === 'factory-receive-details') {
+        apiUrl = `/getRBUWiseReceiveDetails?startDate=${startDate}&endDate=${endDate}&format=csv`;
+    } else if (selectedReportTypeDetails === 'hub-receive-details') {
+        apiUrl = `/getRBUWiseReceiveHubDetails?startDate=${startDate}&endDate=${endDate}&format=csv`;
+    } else if (selectedReportTypeDetails === 'bhangari-details') {
+        apiUrl = `/getBhangariDetails?startDate=${startDate}&endDate=${endDate}&format=csv`;
+    } else if (selectedReportTypeDetails === 'worker-details') {
+        apiUrl = `/getWorkerDetails?startDate=${startDate}&endDate=${endDate}&format=csv`;
+    } else if (selectedReportTypeDetails === 'picker-details') {
+        apiUrl = `/getPickerDetails?startDate=${startDate}&endDate=${endDate}&format=csv`;
+    }
+
+    console.log("Download CSV URL:", apiUrl);
+    window.location.href = apiUrl;
+});
+</script>
+	
+	<script>
+ let selectedReportTypeDetails = "delivery-details";
+let reportChartDetails = null;
+
+function showReportDetails(type) {
+    selectedReportTypeDetails = type;
+    console.log("Selected Report Type Details:", type); // Debugging
+    fetchReportDetails();
+}
+
+async function fetchReportDetails() {
+    console.log("fetchReportDetails() called"); // Debugging
+
+    let startDate = document.getElementById('reportdetailsStartDate').value;
+    let endDate = document.getElementById('reportdetailsEndDate').value;
+
+    // Validate date inputs
+    if (!startDate || !endDate) {
+        alert("Please select a date range.");
+        return;
+    }
+
+    // Convert to 'YYYY-MM-DD' format
+    startDate = new Date(startDate).toISOString().split('T')[0];
+    endDate = new Date(endDate).toISOString().split('T')[0];
+
+    let apiUrl = "";
+    if (selectedReportTypeDetails === "delivery-details") {
+        apiUrl = `${API_URL}/getRBUWiseDeliveryDetails?startDate=${startDate}&endDate=${endDate}`;
+    }else if (selectedReportTypeDetails === "factory-receive-details") {
+                apiUrl = `${API_URL}/getRBUWiseReceiveDetails?startDate=${startDate}&endDate=${endDate}`;
+    }else if (selectedReportTypeDetails === "hub-receive-details") {
+                apiUrl = `${API_URL}/getRBUWiseReceiveHubDetails?startDate=${startDate}&endDate=${endDate}`;
+    }else if (selectedReportTypeDetails === "bhangari-details") {
+                apiUrl = `${API_URL}/getBhangariDetails?startDate=${startDate}&endDate=${endDate}`;
+    }else if (selectedReportTypeDetails === "worker-details") {
+        apiUrl = `${API_URL}/getWorkerDetails?startDate=${startDate}&endDate=${endDate}`;
+	}else if (selectedReportTypeDetails === "picker-details") {
+        apiUrl = `${API_URL}/getPickerDetails?startDate=${startDate}&endDate=${endDate}`;
+    }
+
+    console.log('Fetching data from: ' + apiUrl); // Debugging
+
+    try {
+        const response = await fetch(apiUrl);
+        console.log('Response Status:', response.status); // Debugging response status
+
+        if (!response.ok) {
+            // Log the error message from the API
+            const errorData = await response.json();
+            console.error('API Error:', errorData);
+            throw new Error(`Failed to fetch data: ${errorData.message || response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log('API Response Data:', data); // Debugging response data
+
+        // Update the table and chart with the fetched data
+        updateTableDetails(data, selectedReportTypeDetails);
+        
+    } catch (error) {
+        console.error("Error fetching data:", error);
+        alert(`There was an error fetching the report: ${error.message}`);
+    }
+}
+
+
+
+
+
+
+function updateTableDetails(data, reportType) {
+    const tableHeader = document.getElementById('report-header');
+    const tableBody = document.getElementById('report-table');
+	const tableTitle = document.getElementById('DetailstableTitle');
+	
+	let title = "";
+    tableBody.innerHTML = "";
+
+    if (reportType === "delivery-details") {
+        title = "Hub Delivery Report";
+		tableHeader.innerHTML = `
+            <th>Date</th>
+            <th>RBU</th>
+            <th>Product Type</th>
+            <th>Total Delivery Qty</th>
+        `;
+
+        if (data && data.data && Array.isArray(data.data)) {
+            data.data.forEach(row => {
+                // Format the date as dd-mmm-yy
+                const formattedDate = formatDate(row.date);
+
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${formattedDate}</td>
+                        <td>${row.fromRBU || 'N/A'}</td>
+                        <td>${row.productType || 'N/A'}</td>
+                        <td>${row.quantity ? row.quantity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tableBody.innerHTML = "<tr><td colspan='4'>No data available</td></tr>";
+        }
+    } else if (reportType === "factory-receive-details") {
+        title = "Factory Receiving Report";
+		tableHeader.innerHTML = `
+            <th>Date</th>
+            <th>RBU</th>
+            <th>Product Type</th>
+            <th>Total Receive Qty</th>
+        `;
+
+        if (data && data.data && Array.isArray(data.data)) {
+            data.data.forEach(row => {
+                // Format the date as dd-mmm-yy
+                const formattedDate = formatDate(row.receivedate);
+
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${formattedDate}</td>
+                        <td>${row.fromRBU || 'N/A'}</td>
+                        <td>${row.productType || 'N/A'}</td>
+                        <td>${row.quantity ? row.quantity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tableBody.innerHTML = "<tr><td colspan='4'>No data available</td></tr>";
+        }
+	}else if (reportType === "hub-receive-details") {
+         title = "Hub Receiving Report";
+		tableHeader.innerHTML = `
+            <th>Date</th>
+            <th>RBU</th>
+            <th>Mixed Pet Qty</th>
+            <th>Non Pet Qty</th>
+            <th>Amber Qty</th>
+            <th>Total Qty</th>
+        `;
+
+        if (data && data.data && Array.isArray(data.data)) {
+            data.data.forEach(row => {
+                // Format the date as dd-mmm-yy
+                const formattedDate = formatDate(row.date);
+
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${formattedDate}</td>
+                        <td>${row.rbu || 'N/A'}</td>
+                        <td>${row.mixedpetqty || 'N/A'}</td>
+                        <td>${row.nonpetqty || 'N/A'}</td>
+                        <td>${row.amberqty || 'N/A'}</td>
+                        <td>${row.total_qty.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || 'N/A'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tableBody.innerHTML = "<tr><td colspan='6'>No data available</td></tr>";
+        }
+    }else if (reportType === "bhangari-details") {
+        title = "Bhangari Details Report";
+        tableHeader.innerHTML = `
+            <th>Date</th>
+            <th>RBU</th>
+            <th>Data Collector</th>
+            <th>Data Collector Phone</th>
+            <th>Location</th>
+            <th>GIS Location</th>
+            <th>Bhangari Name</th>
+            <th>Category</th>
+            <th>Bhangari Location</th>
+            <th>Owner Name</th>
+            <th>Gender</th>
+            <th>Phone Number</th>
+            <th>Contact Address</th>
+            <th>Male Workers</th>
+            <th>Female Workers</th>
+            <th>Other Workers</th>
+            <th>Male IWPs</th>
+            <th>Female IWPs</th>
+            <th>Other IWPs</th>
+            <th>Purchase (Mixed)</th>
+            <th>Purchase (PET)</th>
+            <th>Other Costing</th>
+            <th>Selling (Mixed)</th>
+            <th>Selling (PET)</th>
+            <th>Net Profit</th>
+            <th>Monthly PET</th>
+            <th>Monthly HDPE</th>
+            <th>Monthly LDPE</th>
+            <th>Monthly Others</th>
+            <th>Org Type</th>
+            <th>Trade Licence</th>
+            <th>TIN Number</th>
+            <th>Bank Account</th>
+            <th>Nagad Number</th>
+            <th>Years in Business</th>
+            <th>Frequent Customer</th>
+            <th>Customer Distance</th>
+            <th>Payment Supplier</th>
+            <th>Transportation</th>
+            <th>Payment Customer</th>
+            <th>Remarks</th>
+        `;
+
+        if (data && data.data && Array.isArray(data.data)) {
+            data.data.forEach(row => {
+                const formattedDate = formatDate(row.date);
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${formattedDate}</td>
+                        <td>${row.rbu || 'N/A'}</td>
+                        <td>${row.datacollectorname || 'N/A'}</td>
+                        <td>${row.datacollectorphone || 'N/A'}</td>
+                        <td>${row.location || 'N/A'}</td>
+                        <td>${row.gislocation || 'N/A'}</td>
+                        <td>${row.bhangariname || 'N/A'}</td>
+                        <td>${row.category || 'N/A'}</td>
+                        <td>${row.bhangarilocation || 'N/A'}</td>
+                        <td>${row.ownername || 'N/A'}</td>
+                        <td>${row.gender || 'N/A'}</td>
+                        <td>${row.phonenumber || 'N/A'}</td>
+                        <td>${row.contactaddress || 'N/A'}</td>
+                        <td>${row.maleworkers || 'N/A'}</td>
+                        <td>${row.femaleworkers || 'N/A'}</td>
+                        <td>${row.othersworkers || 'N/A'}</td>
+                        <td>${row.maleiwps || 'N/A'}</td>
+                        <td>${row.femaleiwps || 'N/A'}</td>
+                        <td>${row.othersiwps || 'N/A'}</td>
+                        <td>${row.purchasepricemixed ? row.purchasepricemixed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.purchasepricepet ? row.purchasepricepet.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.othercosting ? row.othercosting.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.sellingpricemixed ? row.sellingpricemixed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.sellingpricepet ? row.sellingpricepet.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.netprofit ? row.netprofit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.monthlyplasticpet ? row.monthlyplasticpet.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.monthlyplastichdpe ? row.monthlyplastichdpe.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.monthlyplasticldpe ? row.monthlyplasticldpe.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.monthlyplasticothers ? row.monthlyplasticothers.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.orgtype || 'N/A'}</td>
+                        <td>${row.tradelicence || 'N/A'}</td>
+                        <td>${row.tinnumber || 'N/A'}</td>
+                        <td>${row.bankaccount || 'N/A'}</td>
+                        <td>${row.nagadnumber || 'N/A'}</td>
+                        <td>${row.yearsinbusiness || 'N/A'}</td>
+                        <td>${row.frequentcustomername || 'N/A'}</td>
+                        <td>${row.customerdistance ? row.customerdistance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.paymentsupplier || 'N/A'}</td>
+                        <td>${row.transportation || 'N/A'}</td>
+                        <td>${row.paymentcustomer || 'N/A'}</td>
+                        <td>${row.remarks || 'N/A'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tableBody.innerHTML = "<tr><td colspan='39'>No data available</td></tr>";
+        }
+    } else if (reportType === "worker-details") {
+        title = "Worker Details Report";
+        tableHeader.innerHTML = `
+            <th>Date</th>
+            <th>RBU</th>
+            <th>Collector Name</th>
+            <th>Collector Phone</th>
+            <th>Location</th>
+            <th>Gender</th>
+            <th>Disability</th>
+            <th>Training</th>
+            <th>Employment Status</th>
+            <th>Worker Name</th>
+            <th>Worker Phone</th>
+            <th>Worker Address</th>
+            <th>Worker Age</th>
+            <th>Plastic Quantity</th>
+            <th>Total Payment</th>
+            <th>Remarks</th>
+        `;
+
+        if (data && data.data && Array.isArray(data.data)) {
+            data.data.forEach(row => {
+                const formattedDate = formatDate(row.date);
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${formattedDate}</td>
+                        <td>${row.rbu || 'N/A'}</td>
+                        <td>${row.collectorname || 'N/A'}</td>
+                        <td>${row.collectorphone || 'N/A'}</td>
+                        <td>${row.location || 'N/A'}</td>
+                        <td>${row.gender || 'N/A'}</td>
+                        <td>${row.disability || 'N/A'}</td>
+                        <td>${row.training || 'N/A'}</td>
+                        <td>${row.employmentstatus || 'N/A'}</td>
+                        <td>${row.workername || 'N/A'}</td>
+                        <td>${row.workerphone || 'N/A'}</td>
+                        <td>${row.workeraddress || 'N/A'}</td>
+                        <td>${row.workerage || 'N/A'}</td>
+                        <td>${row.plasticquantity ? row.plasticquantity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.totalpayment ? row.totalpayment.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.remarks || 'N/A'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tableBody.innerHTML = "<tr><td colspan='16'>No data available</td></tr>";
+        }
+    } else if (reportType === "picker-details") {
+        title = "Picker Details Report";
+        tableHeader.innerHTML = `
+            <th>Date</th>
+            <th>RBU</th>
+            <th>Data Collector</th>
+            <th>Collector Phone</th>
+            <th>Location</th>
+            <th>Gender</th>
+            <th>Picker Name</th>
+            <th>Picker Phone</th>
+            <th>Picker Address</th>
+            <th>Picker Age</th>
+            <th>Daily Collection</th>
+            <th>Experience</th>
+            <th>Material Type</th>
+            <th>Working Hours</th>
+            <th>Daily Income</th>
+            <th>Protective Gear</th>
+            <th>Health Issues</th>
+            <th>Health Problems</th>
+            <th>Challenges</th>
+            <th>Training</th>
+            <th>Training Details</th>
+            <th>Remarks</th>
+        `;
+
+        if (data && data.data && Array.isArray(data.data)) {
+            data.data.forEach(row => {
+                const formattedDate = formatDate(row.date);
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>${formattedDate}</td>
+                        <td>${row.rbu || 'N/A'}</td>
+                        <td>${row.datacollectorname || 'N/A'}</td>
+                        <td>${row.datacollectorphone || 'N/A'}</td>
+                        <td>${row.location || 'N/A'}</td>
+                        <td>${row.gender || 'N/A'}</td>
+                        <td>${row.pickername || 'N/A'}</td>
+                        <td>${row.pickerphone || 'N/A'}</td>
+                        <td>${row.pickeraddress || 'N/A'}</td>
+                        <td>${row.pickerage || 'N/A'}</td>
+                        <td>${row.dailycollection ? row.dailycollection.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.experience ? row.experience.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.materialtype || 'N/A'}</td>
+                        <td>${row.workinghours || 'N/A'}</td>
+                        <td>${row.dailyincome ? row.dailyincome.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A'}</td>
+                        <td>${row.protectivegeardetails || 'N/A'}</td>
+                        <td>${row.healthissues || 'N/A'}</td>
+                        <td>${row.healthproblems || 'N/A'}</td>
+                        <td>${row.challenges || 'N/A'}</td>
+                        <td>${row.training || 'N/A'}</td>
+                        <td>${row.trainingdetails || 'N/A'}</td>
+                        <td>${row.remarks || 'N/A'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tableBody.innerHTML = "<tr><td colspan='22'>No data available</td></tr>";
+        }
+    }
+	
+	 tableTitle.innerText = title;
+}
+
+function formatDate(dateString) {
+    if (!dateString) return 'N/A'; // Handle null or undefined dates
+
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) {
+        return 'Invalid Date'; // Handle invalid date strings
+    }
+
+    const day = String(date.getDate()).padStart(2, '0'); // dd
+    const month = date.toLocaleString('default', { month: 'short' }); // mmm
+    const year = String(date.getFullYear()).slice(-2); // yy
+
+    return `${day}-${month}-${year}`;
+}
+ 
+ 
+ 
+
+
+</script>
+	
+	
+</body>
+</html>
